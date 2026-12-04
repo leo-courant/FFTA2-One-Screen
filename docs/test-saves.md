@@ -45,6 +45,14 @@ Load a state in a script with `scripts/emu.py` `boot(state, rom="build/ffta2-1sc
 or step through one with `scripts/play.py`. Either re-injects the mod's code from the ROM you
 give it, so a state made on one display preset runs on a build of any other.
 
+## Europe (ticket 44)
+
+The same scripts make Europe's states from the Europe build: `STATES=states/eu SAVES=saves/eu ROM=build/ffta2-eu.nds`
+before `to_battle.sh` (with `states/eu/p_battle.dst` as its state argument), `to_saves.sh`, `late_save.sh late`,
+`to_late.sh`, `to_bazaar.sh`, `solo_menus.sh` and `vram_guard_all.sh`. USA saves do not load in the Europe game.
+Run anything that saves in-game alone: two emulator runs on the same ROM share its battery file, and a save made while
+another run writes it comes out unreadable ("cannot be accessed").
+
 ## Seeing the mod's screen: `scripts/solo.py`
 
 `scripts/solo.py STATE SCRIPT OUTDIR` gives the gameplay screen exactly as widescreen shows it,

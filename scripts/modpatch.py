@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Apply the FFTA2 single-screen mod to a Final Fantasy Tactics A2 (USA) ROM, clean or
-already changed by another mod (ticket 27).  Python 3 standard library only: no compiler.
+"""Apply the FFTA2 single-screen mod to a Final Fantasy Tactics A2 ROM (USA or Europe; the
+ROM's game code picks the version, ticket 44), clean or already changed by another mod
+(ticket 27).  Python 3 standard library only: no compiler.
 
 usage: python3 <this file> IN.nds OUT.nds [--display deck|16x9|4x3]
        python3 scripts/modpatch.py IN.nds OUT.nds --mod MOD.json      (in the repo)
@@ -10,7 +11,9 @@ each must still hold the game's original bytes, compared by hash.  When one does
 nothing is written and every clash is listed with its game address and our name for it.
 The file holds the mod's own code and hashes only, never bytes of the game.
 
-How a mod description looks (patch.py builds it; the release embeds one per display preset):
+How a mod description looks (patch.py builds it; the release embeds one per version of the
+game and display preset, under "<game code>/<preset>"):
+  game, game_name   the game code the ROM must have (A6FE when absent) and what we call it
   blob, blob_addr   the mod's code, loaded by the game's boot code as a third ARM9
                     "autoload" section appended after the ARM9 binary
   edits             [{addr, data, len, sha1, name, hook}]: new bytes at an ARM9 RAM
@@ -26,7 +29,7 @@ import struct
 import sys
 
 FORMAT = 1
-GAME_CODE = b"A6FE"                 # Final Fantasy Tactics A2 (USA)
+GAME_CODE = "A6FE"                  # Final Fantasy Tactics A2 (USA): a mod description without "game" is for it
 ARM9_RAM = 0x02000000
 MODULE_PARAMS = 0xBA0               # in the ARM9 binary: autoload list, bss, compression, magic
 NITRO_MAGIC = 0xDEC00621
@@ -78,14 +81,15 @@ def apply(rom, mod, hooks=True, say=print):
     rom = bytearray(rom)
     u32 = lambda o: struct.unpack_from("<I", rom, o)[0]
     p32 = lambda o, v: struct.pack_into("<I", rom, o, v)
-    if len(rom) < 0x8000 or bytes(rom[0xC:0x10]) != GAME_CODE:
-        raise Refusal("not Final Fantasy Tactics A2 (USA): the game code is %r, expected %r"
-                      % (bytes(rom[0xC:0x10]).decode("latin-1"), GAME_CODE.decode()))
+    code, where = mod.get("game", GAME_CODE), mod.get("game_name", "USA")
+    if len(rom) < 0x8000 or bytes(rom[0xC:0x10]).decode("latin-1") != code:
+        raise Refusal("not Final Fantasy Tactics A2 (%s): the game code is %r, expected %r"
+                      % (where, bytes(rom[0xC:0x10]).decode("latin-1"), code))
     if hashlib.sha1(rom).hexdigest() == mod["rom_sha1"]:
-        say("clean FFTA2 (USA) ROM")
+        say("clean FFTA2 (%s) ROM" % where)
     else:
-        say("not the clean FFTA2 (USA) dump (another mod, or a different dump): "
-            "checking only the places this mod changes")
+        say("not the clean FFTA2 (%s) dump (another mod, or a different dump): "
+            "checking only the places this mod changes" % where)
 
     # --- the ARM9 binary: where it is and how it is built -------------------------
     arm9_off, arm9_ram, arm9_size = u32(0x20), u32(0x28), u32(0x2C)
@@ -171,24 +175,33 @@ def apply(rom, mod, hooks=True, say=print):
 
 def main(argv):
     import argparse
-    ap = argparse.ArgumentParser(description="Apply the FFTA2 single-screen mod to an FFTA2 (USA) ROM.")
+    ap = argparse.ArgumentParser(description="Apply the FFTA2 single-screen mod to an FFTA2 ROM (%s)."
+                                 % (", ".join(sorted(set(m.get("game_name", "USA") for m in MODS.values()))) or "USA"))
     ap.add_argument("src", help="the ROM: your own dump, with other mods already applied if you use any")
     ap.add_argument("dst", help="where to write the modded ROM")
+    presets = sorted(set(k.split("/")[-1] for k in MODS))
     if MODS:
-        ap.add_argument("--display", choices=sorted(MODS), default="deck" if "deck" in MODS else sorted(MODS)[0],
+        ap.add_argument("--display", choices=presets, default="deck" if "deck" in presets else presets[0],
                         help="display preset: deck (Steam Deck 1280x800), 16x9 (1920x1080 monitor), 4x3 (plain)")
     ap.add_argument("--mod", help="a mod description (.json) instead of a built-in preset")
     args = ap.parse_args(argv)
+    if args.src == args.dst:
+        sys.exit("write to a new file, not over the ROM you read from")
+    rom = open(args.src, "rb").read()
     if args.mod:
         mod = json.load(open(args.mod))
     elif MODS:
-        mod = MODS[args.display]
+        # one description per version of the game and preset: the ROM's game code picks the version
+        code = rom[0xC:0x10].decode("latin-1")
+        mod = MODS.get("%s/%s" % (code, args.display))
+        if mod is None:
+            known = sorted(set("%s (%s)" % (m.get("game_name", "USA"), m.get("game", GAME_CODE)) for m in MODS.values()))
+            sys.exit("not applied: not a version of Final Fantasy Tactics A2 this patcher has the mod for: "
+                     "the game code is %r, and it has %s" % (code, ", ".join(known)))
     else:
         sys.exit("no mod description: pass --mod FILE.json (scripts/patch.py --json writes one)")
-    if args.src == args.dst:
-        sys.exit("write to a new file, not over the ROM you read from")
     try:
-        out = apply(open(args.src, "rb").read(), mod)
+        out = apply(rom, mod)
     except Refusal as r:
         sys.exit("not applied: %s" % r)
     open(args.dst, "wb").write(out)

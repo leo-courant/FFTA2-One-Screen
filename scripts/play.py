@@ -17,12 +17,13 @@ SCRIPT steps (comma separated), as run.py plus:
 """
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from emu import boot, rom_blob, view_settings, save_clean
+from emu import boot, rom_blob, view_settings, save_clean, blob_addr, addr
 from desmume.controls import Keys, keymask
 inp, outp, script = sys.argv[1:4]
 shots = sys.argv[4] if len(sys.argv) > 4 else "shots/t03"
 os.makedirs(shots, exist_ok=True)
 rom = os.environ.get("ROM", "build/ffta2-1screen.nds")
+BLOB_AT, g = blob_addr(rom), addr(rom)     # addresses below are the USA version's; g() gives this ROM's
 emu = boot(None if inp == "-" else inp, rom=rom, frames=1)
 blob = open(os.environ["BLOB"], "rb").read() if os.environ.get("BLOB") else rom_blob(rom)
 if os.environ.get("PLAIN"):
@@ -30,7 +31,7 @@ if os.environ.get("PLAIN"):
     # DS-resolution screenshot can show cleanly).
     at, _ = view_settings(blob)
     for i, v in enumerate((256, 192, 4096, 4096, 0, 0)):
-        emu.memory.write_long(0x02143E20 + at + 4 * i, v)
+        emu.memory.write_long(BLOB_AT + at + 4 * i, v)
 KEYS = {k: getattr(Keys, "KEY_" + k) for k in "A B X Y L R START SELECT UP DOWN LEFT RIGHT".split()}
 def cyc(n):
     for _ in range(n): emu.cycle(False)
@@ -54,7 +55,7 @@ if os.environ.get("TILE"):
     at = blob.index(b"TILE")
     ox, oy = (int(v) for v in os.environ["TILE"].split(","))
     for i, v in enumerate((1, ox & 0xFFFFFFFF, oy & 0xFFFFFFFF)):
-        emu.memory.write_long(0x02143E20 + at + 4 + 4 * i, v)
+        emu.memory.write_long(BLOB_AT + at + 4 + 4 * i, v)
 if os.environ.get("SCENE") is not None:
     # SCENE=EVENT[:SCRIPT][@N] (ticket 24): the Nth scene load from here (event_load
     # 0x02093964, default the first) gets this event and battle script instead (empty or -1
@@ -72,7 +73,7 @@ if os.environ.get("SCENE") is not None:
         loads.append(asked)
         print("scene load: event %d script %d (asked %d %d)" % (r.r0, r.r1, *asked), file=sys.stderr)
         return True
-    emu.memory.register_exec(0x02093964, on_load)
+    emu.memory.register_exec(g(0x02093964), on_load)
 if os.environ.get("QUEST"):
     # QUEST=N (ticket 38): the quest battle set up next is quest N's. 0x02093A8C(quest, scene
     # row, record) starts every quest battle (files 10 and 11 of sysdata: FUN_020CB248 and
@@ -88,17 +89,17 @@ if os.environ.get("QUEST"):
             queued.append(r.r0)
             r.r0 = int(first)
         return True
-    if first: emu.memory.register_exec(0x020D3A80, on_queue)
+    if first: emu.memory.register_exec(g(0x020D3A80), on_queue)
     def on_quest(addr, size):
         r = emu.memory.register_arm9
         if not done and r.r0 not in (0, 0xFFFFFFFF, qn):
             done.append(r.r0)
             tab = emu.memory.unsigned.read_long
-            base = lambda n: tab(tab(0x020CAEF8) + n * 8)
+            base = lambda n: tab(tab(g(0x020CAEF8)) + n * 8)
             print("battle quest: %d instead of %d" % (qn, r.r0), file=sys.stderr)
             r.r0, r.r1, r.r2 = qn, base(10) + 8 * qn, base(11) + 100 * qn
         return True
-    emu.memory.register_exec(0x02093A8C, on_quest)
+    emu.memory.register_exec(g(0x02093A8C), on_quest)
 for step in script.split(","):
     step = step.strip()
     if not step: continue
@@ -107,4 +108,4 @@ for step in script.split(","):
         for _ in range(int(n)): do(s); cyc(20)
     else: do(step)
 if outp != "-":
-    if save_clean(emu, outp) is None: print("note: %s was saved inside the mod's code; it may not run on later builds" % outp, file=sys.stderr)
+    if save_clean(emu, outp, at=BLOB_AT) is None: print("note: %s was saved inside the mod's code; it may not run on later builds" % outp, file=sys.stderr)

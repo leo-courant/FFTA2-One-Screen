@@ -45,8 +45,8 @@ Nothing has been pushed; there is no remote.
 
 ## Fresh history (user's choice, 2026-11-24)
 
-The public repo is a **separate repository**, `~/ffta2-mod-public` (branch `main`, no remote), holding one commit of this repo's tracked files (`git archive HEAD`). It is separate, not an orphan branch here, so a `git push --all` can never send the old history: its object store holds only that commit's 118 files. `scripts/audit_repo.py` run inside it (whole history, ROM linked in temporarily): PASS.
+The public repo is a **separate repository**, `../ffta2-mod-public` next to this one (branch `main`; remote `origin` = GitHub since 2026-11-26), holding one commit of this repo's tracked files (`git archive HEAD`). It is separate, not an orphan branch here, so a `git push --all` can never send the old history: its object store holds only that commit's 118 files. `scripts/audit_repo.py` run inside it (whole history, ROM linked in temporarily): PASS.
 
-This repo (`~/ffta2-mod`) stays the working repo with the full history, never pushed. To update the public repo before a push: from here, `git archive HEAD | tar -x -C ~/ffta2-mod-public`, delete there any file deleted here, commit there, and run its audit (`ln -s ~/ffta2-mod/rom rom` first, remove the link after; `.gitignore`'s `rom/` doesn't match a link).
+This repo (`ffta2-mod`) stays the working repo with the full history, never pushed. To update the public repo before a push: from here, `git archive HEAD | tar -x -C ../ffta2-mod-public`, delete there any file deleted here, commit there, and run its audit (`ln -s $PWD/rom ../ffta2-mod-public/rom` first, remove the link after; `.gitignore`'s `rom/` doesn't match a link).
 
 Before the first push: the commit's author email is the one in this repo's git config, a personal address. To publish under GitHub's no-reply address instead: `git -C ~/ffta2-mod-public commit --amend --reset-author` with `user.email` set there first.

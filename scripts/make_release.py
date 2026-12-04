@@ -4,12 +4,13 @@ bytes of the game.
 
 usage: .venv/bin/python scripts/make_release.py [OUTDIR]      (default dist/release; ~2 min)
 
-Needs the clean ROM at rom/ffta2.nds and the map art at work/map_art/map_art.lz
-(ADR 0018).  Writes to OUTDIR:
+Needs the clean ROMs at rom/ffta2.nds (USA) and rom/ffta2-eu.nds (Europe), and the map art
+at work/map_art/map_art.lz (ADR 0018).  Writes to OUTDIR:
   ffta2-1screen-<preset>.bps      one BPS patch per display preset, for the clean USA ROM
                                   (Flips, Rom Patcher JS, ...); made by scripts/bps.py
-  ffta2-1screen-patcher.py        the Python patcher with every preset, for ROMs other mods
-                                  have changed (scripts/make_patcher.py, ADR 0011)
+  ffta2-1screen-eu-<preset>.bps   the same for the clean Europe ROM (ticket 44)
+  ffta2-1screen-patcher.py        the Python patcher with every version and preset, for ROMs
+                                  other mods have changed (scripts/make_patcher.py, ADR 0011)
   SHA256SUMS, ROM.txt             checksums of the files, and of the ROM the patches expect
 
 Every patch is applied back to the clean ROM and must give exactly what scripts/patch.py
@@ -34,8 +35,8 @@ sys.path.insert(0, HERE)
 import bps                                          # noqa: E402
 import check_no_game_bytes as check                 # noqa: E402
 import make_patcher                                 # noqa: E402
+import regions                                      # noqa: E402
 
-ROM = os.path.join(ROOT, "rom", "ffta2.nds")
 NAME = "ffta2-1screen"
 
 
@@ -69,34 +70,37 @@ def main():
 
 def release(work):
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "dist", "release"))
-    src = open(ROM, "rb").read()
-    files, mods, failed = [], {}, []
+    files, mods, failed, srcs = [], {}, [], {}
     art = os.path.join(ROOT, "work", "map_art", "map_art.lz")
     if not os.path.exists(art):                 # ticket 36, ADR 0018: released builds have it
         sys.exit("RELEASE REFUSED:\n  no %s (the map of Ivalice's edges): make it with "
                  "scripts/map_art_pack.py" % os.path.relpath(art, ROOT))
 
-    for preset in make_patcher.PRESETS:
-        rom_out, js = os.path.join(work, preset + ".nds"), os.path.join(work, preset + ".json")
-        subprocess.check_call([sys.executable, os.path.join(HERE, "patch.py"), ROM, rom_out,
-                               "--display", preset, "--json", js])
-        tgt = open(rom_out, "rb").read()
-        if b"GUARD BUILD" in tgt:                # patch.py --guard (ticket 25) is for testing only
-            failed.append("the %s build is a guard test build" % preset)
-        mods[preset] = json.load(open(js))
-        patch = bps.make(src, tgt)
-        if bps.apply(src, patch) != tgt:
-            failed.append("%s.bps does not rebuild the %s ROM" % (NAME, preset))
-        st = bps.stats(patch)
-        print("%s.bps: %d bytes; new bytes %d, moved from the ROM %d, runs %d"
-              % (preset, len(patch), st["TargetRead"][1], st["SourceCopy"][1], st["TargetCopy"][1]))
-        path = os.path.join(work, "%s-%s.bps" % (NAME, preset))
-        open(path, "wb").write(patch)
-        files.append(path)
-        if preset == "deck":
-            control = os.path.join(work, "naive-control.bps")
-            open(control, "wb").write(naive_bps(src, tgt))
-        os.remove(rom_out)
+    for region in make_patcher.REGIONS:
+        R = regions.REGIONS[region]
+        src = srcs[region] = open(regions.rom_path(region), "rb").read()
+        tag = "" if region == "us" else region + "-"        # the USA patches keep their names
+        for preset in make_patcher.PRESETS:
+            rom_out, js = os.path.join(work, tag + preset + ".nds"), os.path.join(work, tag + preset + ".json")
+            subprocess.check_call([sys.executable, os.path.join(HERE, "patch.py"), regions.rom_path(region), rom_out,
+                                   "--display", preset, "--json", js])
+            tgt = open(rom_out, "rb").read()
+            if b"GUARD BUILD" in tgt:                # patch.py --guard (ticket 25) is for testing only
+                failed.append("the %s%s build is a guard test build" % (tag, preset))
+            mods["%s/%s" % (R["code"], preset)] = json.load(open(js))
+            patch = bps.make(src, tgt)
+            if bps.apply(src, patch) != tgt:
+                failed.append("%s-%s%s.bps does not rebuild the ROM" % (NAME, tag, preset))
+            st = bps.stats(patch)
+            print("%s%s.bps: %d bytes; new bytes %d, moved from the ROM %d, runs %d"
+                  % (tag, preset, len(patch), st["TargetRead"][1], st["SourceCopy"][1], st["TargetCopy"][1]))
+            path = os.path.join(work, "%s-%s%s.bps" % (NAME, tag, preset))
+            open(path, "wb").write(patch)
+            files.append(path)
+            if region == "us" and preset == "deck":
+                control = os.path.join(work, "naive-control.bps")
+                open(control, "wb").write(naive_bps(src, tgt))
+            os.remove(rom_out)
 
     patcher = os.path.join(work, NAME + "-patcher.py")
     make_patcher.write(mods, patcher)
@@ -105,13 +109,14 @@ def release(work):
     # --- the check: no stretch of the game's bytes in anything that ships --------
     for path in files:
         for label, data in check.payloads(path):
-            hits = check.shared_stretches(src, data)
-            print("check %s: %s" % (os.path.relpath(label, ROOT),
-                  "%d stretch(es) of game bytes, longest %d" % (len(hits), max(n for _, n, _ in hits))
-                  if hits else "no game bytes"))
-            if hits:
-                failed.append("%s holds game bytes" % os.path.relpath(label, ROOT))
-    hits = check.shared_stretches(src, open(control, "rb").read())
+            for region, src in srcs.items():      # against every version's ROM
+                hits = check.shared_stretches(src, data)
+                print("check %s (%s ROM): %s" % (os.path.relpath(label, ROOT), regions.REGIONS[region]["name"],
+                      "%d stretch(es) of game bytes, longest %d" % (len(hits), max(n for _, n, _ in hits))
+                      if hits else "no game bytes"))
+                if hits:
+                    failed.append("%s holds game bytes" % os.path.relpath(label, ROOT))
+    hits = check.shared_stretches(srcs["us"], open(control, "rb").read())
     print("check on a naive patch (must be caught): %d stretch(es)" % len(hits))
     if not hits:
         failed.append("the check missed the game bytes in a naive patch: the check is broken")
@@ -129,11 +134,14 @@ def release(work):
         shutil.copyfile(path, dest)
         sums.append("%s  %s" % (hashlib.sha256(open(dest, "rb").read()).hexdigest(), os.path.basename(dest)))
     open(os.path.join(stage, "SHA256SUMS"), "w").write("\n".join(sums) + "\n")
-    open(os.path.join(stage, "ROM.txt"), "w").write(
-        "The .bps patches apply to this ROM only (Final Fantasy Tactics A2: Grimoire of the Rift, USA):\n"
-        "  size   %d bytes\n  CRC32  %08X\n  SHA-1  %s\n"
-        "For a ROM that other mods have changed, use %s-patcher.py instead.\n"
-        % (len(src), zlib.crc32(src), hashlib.sha1(src).hexdigest(), NAME))
+    text = ["The .bps patches apply to these ROMs only (Final Fantasy Tactics A2: Grimoire of the Rift):"]
+    for region, src in srcs.items():
+        text.append("%s (%s-%s<preset>.bps):\n  size   %d bytes\n  CRC32  %08X\n  SHA-1  %s"
+                    % (regions.REGIONS[region]["name"], NAME, "" if region == "us" else region + "-",
+                       len(src), zlib.crc32(src), hashlib.sha1(src).hexdigest()))
+    text.append("For a ROM that other mods have changed, use %s-patcher.py instead: it reads which "
+                "version the ROM is." % NAME)
+    open(os.path.join(stage, "ROM.txt"), "w").write("\n".join(text) + "\n")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     old = out + ".old-%d" % os.getpid()
     if os.path.isdir(out):

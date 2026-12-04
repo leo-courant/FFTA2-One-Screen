@@ -3,7 +3,7 @@
 # (made by scripts/late_save.sh late). usage: scripts/to_late.sh   (repo root, about 1 min)
 # Writes states/late/l_*.dst and both-screen pictures of each to shots/t24/late/.
 set -e
-P=.venv/bin/python; T=states/late; O=shots/t24/late; mkdir -p $O
+P=.venv/bin/python; T=${STATES:-states}/late; O=${O:-shots/t24/late}; mkdir -p $O     # STATES, ROM: another version of the game
 export SDL_VIDEODRIVER=dummy
 play() { $P scripts/play.py "$1" "$2" "$3" $O >/dev/null 2>&1; echo "  $2"; }
 

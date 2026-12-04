@@ -63,15 +63,15 @@ Steam Deck in Game Mode, EmuDeck, and other emulators on PC and phones.
 
 ### 1. Check your ROM
 
-You need your own dump of the US cartridge, *Final Fantasy Tactics A2: Grimoire of the Rift*
-(game code `A6FE`). European and Japanese versions won't work, and neither will trimmed ROMs.
+You need your own dump of the US or European cartridge, *Final Fantasy Tactics A2: Grimoire
+of the Rift*. The Japanese version won't work yet, and neither will trimmed ROMs.
 It must match exactly:
 
-| | |
-| --- | --- |
-| Size | 134,217,728 bytes (128 MiB) |
-| CRC32 | `5826b0b0` |
-| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` |
+| | US (`A6FE`) | Europe (`A6FP`) |
+| --- | --- | --- |
+| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
+| CRC32 | `5826b0b0` | `adb2d534` |
+| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` |
 
 ### 2. Download the patch for your screen
 
@@ -84,7 +84,10 @@ changed in the game afterwards.
 | `ffta2-1screen-deck.bps` | Steam Deck and other 16:10 screens (1280x800, 1920x1200…) |
 | `ffta2-1screen-16x9.bps` | 16:9 monitors, TVs and laptops (1920x1080 and up) |
 | `ffta2-1screen-4x3.bps` | the game's own 4:3 picture, for emulators that can't stretch one screen; you still get the banner, turn order and SELECT page |
-| `ffta2-1screen-patcher.py` | ROMs that already carry another mod (see [With other mods](#with-other-mods)) |
+| `ffta2-1screen-patcher.py` | ROMs that already carry another mod (see [With other mods](#with-other-mods)); it works out the version itself |
+
+For the European ROM, take the same files with `-eu` in the name (`ffta2-1screen-eu-deck.bps`
+and so on).
 
 ### 3. Patch
 

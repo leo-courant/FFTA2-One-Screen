@@ -5,7 +5,7 @@
    code zero them (ADR 0017). */
 ENTRY(entry_table)
 SECTIONS {
-  . = 0x02143E20;
+  . = BLOB_ADDR;
   .text : { KEEP(*(.entry)) *(.text*) *(.rodata*) *(.data*) }
   . = BSS_ADDR;
   .bss (NOLOAD) : { bss_start = .; *(.bss*) *(COMMON) bss_end = .; }

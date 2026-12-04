@@ -38,17 +38,16 @@ import sys
 import zlib
 import keystone
 from modpatch import apply, Refusal, FORMAT
+import regions
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-EXPECT_SHA1 = "7ec7646c527be6af87e3c7ab0ed454f952842001"     # the clean USA dump
-ARM9_SHA1 = "5c3408b37808cdf6590a5dcf466fa4c4a6fc7bce"       # its ARM9 binary (0x121678 bytes at 0x4000)
-BLOB_ADDR = 0x02143E20      # original main heap start
+BLOB_ADDR = 0x02143E20      # original main heap start (USA and Europe; main() sets the version's)
 BLOB_RESERVE = 0x8000
 BSS_ROOM = 0x8000           # the mod's variables, right after the reserve, zeroed at boot (ADR 0017)
 HUD_TEX_SIZE = 0x2000       # top of texture bank B the banner and turn order share with the game (ADR 0008)
-ARENA_LO_LITERAL = 0x02007F44
-HOOK = 0x0201EA60
+ARENA_LO_LITERAL = 0x02007F44    # (main() sets the version's)
+HOOK = 0x0201EA60           # game addresses are written as in the USA version; g() gives the version's
 MAP_ART = os.path.join(ROOT, "work", "map_art", "map_art.lz")   # map_art_pack.py (ticket 36, ADR 0018)
 
 ks = keystone.Ks(keystone.KS_ARCH_ARM, keystone.KS_MODE_ARM)
@@ -109,18 +108,20 @@ def build_dir():
     return os.path.abspath(os.environ.get("FFTA2_BUILD_DIR") or os.path.join(ROOT, "build"))
 
 
-def build_blob(defines):
+def build_blob(defines, region):
     out = build_dir()
     os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, "addr.h"), "w").write(regions.header(region))
     zig = [sys.executable, "-m", "ziglang"]
     elf, binf = os.path.join(out, "hook.elf"), os.path.join(out, "hook.bin")
     ld = os.path.join(out, "link.ld")          # src/link.ld with the variables' address filled in
     open(ld, "w").write(open(os.path.join(ROOT, "src", "link.ld")).read().replace(
-        ". = BSS_ADDR;", ". = 0x%X;" % (BLOB_ADDR + BLOB_RESERVE)))
+        ". = BSS_ADDR;", ". = 0x%X;" % (BLOB_ADDR + BLOB_RESERVE)).replace(
+        ". = BLOB_ADDR;", ". = 0x%X;" % BLOB_ADDR))
     subprocess.check_call(cwd=out, args=zig + [   # cwd: map_art.c .incbin's map_art.lz from it
         "cc", "-target", "arm-freestanding-eabi", "-mcpu=arm946e_s", "-marm",
         "-Os", "-g", "-ffreestanding", "-nostdlib", "-fno-pic", "-fno-builtin",
-        "-Wall", "-Wl,-T," + ld] +
+        "-Wall", "-I", out, "-Wl,-T," + ld] +
         ["-D%s=%d" % kv for kv in defines.items()] + [
         os.path.join(ROOT, "src", "hook.c"), "-o", elf])
     subprocess.check_call(zig + ["objcopy", "-O", "binary", elf, binf])
@@ -143,7 +144,7 @@ def parse_size(text):
 
 
 def main():
-    global BLOB_RESERVE
+    global BLOB_RESERVE, BLOB_ADDR, ARENA_LO_LITERAL
     ap = argparse.ArgumentParser(description="Build the patched FFTA2 (USA) ROM.")
     ap.add_argument("src")
     ap.add_argument("dst")
@@ -173,6 +174,12 @@ def main():
     args = ap.parse_args()
     if args.reserve:
         BLOB_RESERVE = args.reserve
+    region = regions.region_of(args.src)
+    if not region:
+        sys.exit("not applied: %s is not a version of Final Fantasy Tactics A2 this mod knows (%s)"
+                 % (args.src, ", ".join("%s %s" % (r["name"], r["code"]) for r in regions.REGIONS.values())))
+    R, g = regions.REGIONS[region], regions.Addr(region)
+    BLOB_ADDR, ARENA_LO_LITERAL = R["blob_addr"], R["arena_lo"]
     display, nudge, preset_view = PRESETS[args.display]
     if args.size:
         display, nudge, preset_view = args.size, (0, 0), None
@@ -200,103 +207,105 @@ def main():
                        "SIDE_MARGIN": side, "V_MARGIN": vert, "HUD_TEX_SIZE": HUD_TEX_SIZE,
                        "TALL_W": tw, "TALL_H": th,
                        **({"GUARD": 1} if args.guard else {}), **({"MAP_ART": art} if art else {}),
-                       **{k: int(v, 0) for k, v in (d.split("=") for d in args.define)}})
+                       **{k: int(v, 0) for k, v in (d.split("=") for d in args.define)}}, region)
     names = symbol_names()
+    usa = {g(us): us for us in names if us in g.map and g.map[us] is not None}     # names are listed by USA address
     edits = []
 
     def put(addr, data, expect):
         assert len(data) == len(expect)
         edits.append({"addr": addr, "data": data.hex(), "len": len(expect),
-                      "sha1": hashlib.sha1(expect).hexdigest(), "name": names.get(addr, ""),
+                      "sha1": hashlib.sha1(expect).hexdigest(), "name": names.get(usa.get(addr), ""),
                       "hook": addr != ARENA_LO_LITERAL})
 
     # --- hint labels without their second copy (ticket 34, widescreen only) ---
     if side or vert:
-        for a in (0x0204CF84, 0x0204D19C):
+        for a in (g(0x0204CF84), g(0x0204D19C)):
             put(a, asm("bl 0x%x" % (BLOB_ADDR + 84), a), asm("cmp r0, #1", 0))
     # --- heap starts after the blob and its variables ----------------------
     put(ARENA_LO_LITERAL, struct.pack("<I", BLOB_ADDR + BLOB_RESERVE + BSS_ROOM),
         struct.pack("<I", BLOB_ADDR))
     # --- per-frame hook: tail of key update (FUN_0201e8a8) ---------------
-    put(HOOK, asm("b 0x%x" % BLOB_ADDR, HOOK), struct.pack("<I", 0xE1C010B8))
+    put(g(HOOK), asm("b 0x%x" % BLOB_ADDR, g(HOOK)), struct.pack("<I", 0xE1C010B8))
 
     # --- widescreen: hook G3_OrthoW after the matrix is built --------------
-    put(0x02005270, asm("bl 0x%x" % (BLOB_ADDR + 4), 0x02005270), struct.pack("<I", 0xE59D0064))
+    put(g(0x02005270), asm("bl 0x%x" % (BLOB_ADDR + 4), g(0x02005270)), struct.pack("<I", 0xE59D0064))
 
     # --- side areas: backdrop bands and map cells beyond the old 256px view --
-    put(0x020D5368, asm("mov r7, #%d" % (256 + 2 * side), 0), asm("mov r7, #0x100", 0))
-    put(0x020D5364, asm("mov r0, #%d" % (192 + 2 * vert), 0), asm("mov r0, #0xc0", 0))   # and taller
+    put(g(0x020D5368), asm("mov r7, #%d" % (256 + 2 * side), 0), asm("mov r7, #0x100", 0))
+    put(g(0x020D5364), asm("mov r0, #%d" % (192 + 2 * vert), 0), asm("mov r0, #0xc0", 0))   # and taller
     # (and while the camera is zoomed out, in a Scion's lead-in, where the sizes are 20.12)
-    put(0x020D5A8C, struct.pack("<I", (256 + 2 * side + 1) << 12), struct.pack("<I", 0x101000))
-    put(0x020D5430, asm("mov r0, #0x%x" % (-(-(192 + 2 * vert + 1) // 4) * 4 << 12 if vert else 0xc1000), 0), asm("mov r0, #0xc1000", 0))
-    put(0x020D54AC, asm("bl 0x%x" % (BLOB_ADDR + 8), 0x020D54AC), asm("bl 0x0208FAC0", 0x020D54AC))
-    put(0x0208B0BC, asm("b 0x%x" % (BLOB_ADDR + 12), 0x0208B0BC), asm("push {r3, lr}", 0))
+    put(g(0x020D5A8C), struct.pack("<I", (256 + 2 * side + 1) << 12), struct.pack("<I", 0x101000))
+    put(g(0x020D5430), asm("mov r0, #0x%x" % (-(-(192 + 2 * vert + 1) // 4) * 4 << 12 if vert else 0xc1000), 0), asm("mov r0, #0xc1000", 0))
+    put(g(0x020D54AC), asm("bl 0x%x" % (BLOB_ADDR + 8), g(0x020D54AC)), asm("bl 0x%x" % g(0x0208FAC0), g(0x020D54AC)))
+    put(g(0x0208B0BC), asm("b 0x%x" % (BLOB_ADDR + 12), g(0x0208B0BC)), asm("push {r3, lr}", 0))
 
     # --- game panels slide to the screen edges ----------------------------
-    put(0x020B2E98, asm("bl 0x%x" % (BLOB_ADDR + 16), 0x020B2E98), asm("str r3, [r1, #0x30]", 0))
-    put(0x020B095C, asm("bl 0x%x" % (BLOB_ADDR + 20), 0x020B095C), asm("ldrsh r2, [r6, #0xc]", 0))
-    put(0x02053338, asm("bl 0x%x" % (BLOB_ADDR + 24), 0x02053338), asm("bl 0x020525E8", 0x02053338))
-    put(0x02053320, asm("bl 0x%x" % (BLOB_ADDR + 32), 0x02053320), asm("bl 0x0204F944", 0x02053320))
-    put(0x0205332C, asm("bl 0x%x" % (BLOB_ADDR + 36), 0x0205332C), asm("bl 0x0204FFFC", 0x0205332C))
-    put(0x0204B514, asm("bl 0x%x" % (BLOB_ADDR + 28), 0x0204B514), asm("ldrsh r2, [r11, #0xa]", 0))
+    put(g(0x020B2E98), asm("bl 0x%x" % (BLOB_ADDR + 16), g(0x020B2E98)), asm("str r3, [r1, #0x30]", 0))
+    put(g(0x020B095C), asm("bl 0x%x" % (BLOB_ADDR + 20), g(0x020B095C)), asm("ldrsh r2, [r6, #0xc]", 0))
+    put(g(0x02053338), asm("bl 0x%x" % (BLOB_ADDR + 24), g(0x02053338)), asm("bl 0x%x" % g(0x020525E8), g(0x02053338)))
+    put(g(0x02053320), asm("bl 0x%x" % (BLOB_ADDR + 32), g(0x02053320)), asm("bl 0x%x" % g(0x0204F944), g(0x02053320)))
+    put(g(0x0205332C), asm("bl 0x%x" % (BLOB_ADDR + 36), g(0x0205332C)), asm("bl 0x%x" % g(0x0204FFFC), g(0x0205332C)))
+    put(g(0x0204B514), asm("bl 0x%x" % (BLOB_ADDR + 28), g(0x0204B514)), asm("ldrsh r2, [r11, #0xa]", 0))
     # a sprite sitting on a moved corner ornament follows it (after its draw entry is queued)
-    put(0x02034C5C, asm("bl 0x%x" % (BLOB_ADDR + 44), 0x02034C5C), asm("ldr r0, [sp, #0x28]", 0))
+    put(g(0x02034C5C), asm("bl 0x%x" % (BLOB_ADDR + 44), g(0x02034C5C)), asm("ldr r0, [sp, #0x28]", 0))
 
     # menus: the patterned floor repeats into the side areas
-    put(0x020D60C0, asm("bl 0x%x" % (BLOB_ADDR + 48), 0x020D60C0), asm("bl 0x020D4BE0", 0x020D60C0))
+    put(g(0x020D60C0), asm("bl 0x%x" % (BLOB_ADDR + 48), g(0x020D60C0)), asm("bl 0x%x" % g(0x020D4BE0), g(0x020D60C0)))
     # a map with clip areas (the mist maps of quests 18, 23, 24): the layer's parts are culled
     # against the old screen, which throws the repeats away (ticket 30; the third corner is
     # always index 2, so its x and y are read straight from the stack to make room for the sub)
     if side or vert:
-        put(0x020D50E4, asm("add r0, r0, #%d" % (256 + side), 0), asm("add r0, r0, #0x100", 0))
-        put(0x020D50FC, asm("add r0, r0, #%d" % (192 + vert), 0), asm("add r0, r0, #0xc0", 0))
-        for at, corner, cam, margin, idx in ((0x020D5114, 0x38, 0x32, side, "r2, [r0, r1]"), (0x020D5128, 0x40, 0x30, vert, "r1, [r0, r1]")):
+        put(g(0x020D50E4), asm("add r0, r0, #%d" % (256 + side), 0), asm("add r0, r0, #0x100", 0))
+        put(g(0x020D50FC), asm("add r0, r0, #%d" % (192 + vert), 0), asm("add r0, r0, #0xc0", 0))
+        for at, corner, cam, margin, idx in ((g(0x020D5114), 0x38, 0x32, side, "r2, [r0, r1]"), (g(0x020D5128), 0x40, 0x30, vert, "r1, [r0, r1]")):
             reg = idx[:2]
             put(at, b"".join(asm(i, 0) for i in ("ldrsh %s, [sp, #0x%x]" % (reg, corner), "ldrsh r0, [sp, #0x%x]" % cam, "sub r0, r0, #%d" % margin)),
                 b"".join(asm(i, 0) for i in ("add r0, sp, #0x%x" % (corner - 4), "ldrsh %s" % idx, "ldrsh r0, [sp, #0x%x]" % cam)))
 
     # a full-screen map picture (clan parchment) carries its edge on into the side areas
-    put(0x0208CE08, asm("bl 0x%x" % (BLOB_ADDR + 52), 0x0208CE08), asm("mov r1, #1", 0))
+    put(g(0x0208CE08), asm("bl 0x%x" % (BLOB_ADDR + 52), g(0x0208CE08)), asm("mov r1, #1", 0))
 
     # the ability list of View Abilities is made more compact: its grid widget is narrowed
-    put(0x020B34C0, asm("bl 0x%x" % (BLOB_ADDR + 56), 0x020B34C0), asm("bl 0x020B3208", 0x020B34C0))
+    put(g(0x020B34C0), asm("bl 0x%x" % (BLOB_ADDR + 56), g(0x020B34C0)), asm("bl 0x%x" % g(0x020B3208), g(0x020B34C0)))
 
     # a full-screen still picture (the title) is mirrored into the side areas (ticket 12)
-    put(0x020B0B4C, asm("bl 0x%x" % (BLOB_ADDR + 60), 0x020B0B4C), asm("str r1, [ip, #4]", 0))
+    put(g(0x020B0B4C), asm("bl 0x%x" % (BLOB_ADDR + 60), g(0x020B0B4C)), asm("str r1, [ip, #4]", 0))
 
     # a story scene's full-screen sprite picture reaches the real edges (ticket 29)
-    put(0x0208F97C, asm("bl 0x%x" % (BLOB_ADDR + 64), 0x0208F97C), asm("bl 0x01FFB390", 0x0208F97C))
+    put(g(0x0208F97C), asm("bl 0x%x" % (BLOB_ADDR + 64), g(0x0208F97C)), asm("bl 0x%x" % g(0x01FFB390), g(0x0208F97C)))
 
     # mist is cut around the windows where the mod puts them (ticket 30)
-    put(0x02031EE0, asm("bl 0x%x" % (BLOB_ADDR + 88), 0x02031EE0), asm("bl 0x020573B0", 0x02031EE0))
+    put(g(0x02031EE0), asm("bl 0x%x" % (BLOB_ADDR + 88), g(0x02031EE0)), asm("bl 0x%x" % g(0x020573B0), g(0x02031EE0)))
 
     # the cover drawn over the whole picture (white at the end of the last story battle, black,
     # dimmed): 256x192 at 0,0.  Its first colour stores are redundant (a loop fills all four
     # right after), which leaves room to store its new corner (ticket 30)
     if side or vert:
         minus = lambda n: asm("mvn lr, #%d" % (n - 1) if n else "mov lr, #0", 0)
-        put(0x020881B0, minus(side) + asm("strh lr, [sp]", 0), asm("strh r4, [sp, #0x1a]", 0) + asm("ldrh lr, [sp, #0x1a]", 0))
-        put(0x020881C0, asm("mov r3, #0x%x" % ((256 + 2 * side) << 12), 0) + asm("mov r2, #0x%x" % ((192 + 2 * vert) << 12), 0) +
+        put(g(0x020881B0), minus(side) + asm("strh lr, [sp]", 0), asm("strh r4, [sp, #0x1a]", 0) + asm("ldrh lr, [sp, #0x1a]", 0))
+        put(g(0x020881C0), asm("mov r3, #0x%x" % ((256 + 2 * side) << 12), 0) + asm("mov r2, #0x%x" % ((192 + 2 * vert) << 12), 0) +
             minus(vert) + asm("strh lr, [sp, #2]", 0),
             asm("mov r3, #0x100000", 0) + asm("mov r2, #0xc0000", 0) + asm("strh lr, [sp, #0x18]", 0) + asm("strh lr, [sp, #0x16]", 0))
 
     # Scion animations: both screens drawn as one tall picture (ticket 26)
-    put(0x0201D6F8, asm("bl 0x%x" % (BLOB_ADDR + 68), 0x0201D6F8), asm("bl 0x020F94F8", 0x0201D6F8))
-    put(0x020E847C, asm("bl 0x%x" % (BLOB_ADDR + 72), 0x020E847C), asm("bl 0x02083834", 0x020E847C))
-    put(0x020E7FD8, asm("bl 0x%x" % (BLOB_ADDR + 80), 0x020E7FD8), asm("str r1, [r2]", 0))
-    put(0x020E81FC, asm("bl 0x%x" % (BLOB_ADDR + 76), 0x020E81FC), asm("bl 0x02004B68", 0x020E81FC))
+    put(g(0x0201D6F8), asm("bl 0x%x" % (BLOB_ADDR + 68), g(0x0201D6F8)), asm("bl 0x%x" % g(0x020F94F8), g(0x0201D6F8)))
+    put(g(0x020E847C), asm("bl 0x%x" % (BLOB_ADDR + 72), g(0x020E847C)), asm("bl 0x%x" % g(0x02083834), g(0x020E847C)))
+    put(g(0x020E7FD8), asm("bl 0x%x" % (BLOB_ADDR + 80), g(0x020E7FD8)), asm("str r1, [r2]", 0))
+    put(g(0x020E81FC), asm("bl 0x%x" % (BLOB_ADDR + 76), g(0x020E81FC)), asm("bl 0x%x" % g(0x02004B68), g(0x020E81FC)))
 
     # the layout renderer skips pieces outside 0..256 x 0..192; allow the margins
-    put(0x020B145C, asm("cmp r0, #%d" % (256 + side), 0), asm("cmp r0, #0x100", 0))
-    put(0x020B146C, asm("cmn r0, #%d" % side if side else "cmp r0, #0", 0), asm("cmp r0, #0", 0))
-    put(0x020B1460, asm("cmplt r2, #%d" % (192 + 2 * vert), 0), asm("cmplt r2, #0xc0", 0))
-    put(0x020B1474, asm("cmngt r0, #%d" % (2 * vert) if vert else "cmpgt r0, #0", 0), asm("cmpgt r0, #0", 0))
+    put(g(0x020B145C), asm("cmp r0, #%d" % (256 + side), 0), asm("cmp r0, #0x100", 0))
+    put(g(0x020B146C), asm("cmn r0, #%d" % side if side else "cmp r0, #0", 0), asm("cmp r0, #0", 0))
+    put(g(0x020B1460), asm("cmplt r2, #%d" % (192 + 2 * vert), 0), asm("cmplt r2, #0xc0", 0))
+    put(g(0x020B1474), asm("cmngt r0, #%d" % (2 * vert) if vert else "cmpgt r0, #0", 0), asm("cmpgt r0, #0", 0))
 
     # --- 3D banner: draw just before the game swaps buffers ----------------
-    put(0x0201E274, asm("bl 0x%x" % (BLOB_ADDR + 40), 0x0201E274), asm("bl 0x01FFB51C", 0x0201E274))
+    put(g(0x0201E274), asm("bl 0x%x" % (BLOB_ADDR + 40), g(0x0201E274)), asm("bl 0x%x" % g(0x01FFB51C), g(0x0201E274)))
 
     mod = {"format": FORMAT, "preset": args.display if not (args.size or args.view or args.nudge or args.define or args.guard or args.no_map_art or args.map_art != MAP_ART) else "custom",
-           "view": [vw, vh], "nudge": list(nudge), "rom_sha1": EXPECT_SHA1, "arm9_sha1": ARM9_SHA1,
+           "view": [vw, vh], "nudge": list(nudge), "game": R["code"], "game_name": R["name"],
+           "rom_sha1": R["rom_sha1"], "arm9_sha1": R["arm9_sha1"],
            "blob_addr": BLOB_ADDR, "blob": base64.b64encode(blob).decode(), "bss": BSS_ROOM, "edits": edits}
     if args.json:
         json.dump(mod, open(args.json, "w"), indent=1)

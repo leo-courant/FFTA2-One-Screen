@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the patcher players run (ticket 27): scripts/modpatch.py with the mod description
-of every display preset built in, as one Python file that needs nothing but Python 3.
+of every version of the game and display preset built in, as one Python file that needs nothing but Python 3.
 
 usage: make_patcher.py [OUT.py]        (default dist/ffta2-1screen-patcher.py; about 30 s)
 
-It compiles each preset with scripts/patch.py (which needs the clean ROM at rom/ffta2.nds
-to check the result applies), then checks the patcher for bytes of the game with
-scripts/check_no_game_bytes.py.  The file holds the mod's code and hashes only.
+It compiles each preset for each version of the game with scripts/patch.py (which needs
+the clean ROMs, rom/ffta2.nds and rom/ffta2-eu.nds, to check the result applies), then
+checks the patcher for bytes of either game with scripts/check_no_game_bytes.py.  The file holds the mod's code and hashes only.
 """
 import json
 import os
@@ -16,12 +16,17 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import regions                                      # noqa: E402
+
 PRESETS = ["deck", "16x9", "4x3"]
+REGIONS = ["us", "eu"]                 # the versions a release is built for (ticket 44)
 MARK = re.compile(r"^MODS = \{\}.*$", re.M)   # the whole line, comment included
 
 
 def write(mods, out):
-    """Write the patcher: scripts/modpatch.py with `mods` ({preset: description}) built in."""
+    """Write the patcher: scripts/modpatch.py with `mods` ({"<game code>/<preset>": description})
+    built in."""
     src = open(os.path.join(HERE, "modpatch.py")).read()
     assert len(MARK.findall(src)) == 1
     line = "MODS = json.loads(%r)" % json.dumps(mods, separators=(",", ":"))
@@ -36,15 +41,16 @@ def main():
     os.makedirs(tmp, exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     mods = {}
-    for p in PRESETS:
-        js, rom = os.path.join(tmp, p + ".json"), os.path.join(tmp, p + ".nds")
-        subprocess.check_call([sys.executable, os.path.join(HERE, "patch.py"), os.path.join(ROOT, "rom", "ffta2.nds"),
-                               rom, "--display", p, "--json", js])
-        os.remove(rom)
-        mods[p] = json.load(open(js))
+    for r in REGIONS:
+        for p in PRESETS:
+            js, rom = os.path.join(tmp, "%s-%s.json" % (r, p)), os.path.join(tmp, "%s-%s.nds" % (r, p))
+            subprocess.check_call([sys.executable, os.path.join(HERE, "patch.py"), regions.rom_path(r),
+                                   rom, "--display", p, "--json", js])
+            os.remove(rom)
+            mods["%s/%s" % (regions.REGIONS[r]["code"], p)] = json.load(open(js))
     write(mods, out)
-    subprocess.check_call([sys.executable, os.path.join(HERE, "check_no_game_bytes.py"),
-                           os.path.join(ROOT, "rom", "ffta2.nds"), out])
+    for r in REGIONS:
+        subprocess.check_call([sys.executable, os.path.join(HERE, "check_no_game_bytes.py"), regions.rom_path(r), out])
 
 
 if __name__ == "__main__":

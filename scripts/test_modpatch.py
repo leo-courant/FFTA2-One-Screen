@@ -4,7 +4,8 @@
 usage: python3 scripts/test_modpatch.py [OTHER_MOD.xdelta ...]      (plain python3: the
        patcher must need nothing but the standard library; about 1 min)
 
-Needs rom/ffta2.nds (the clean dump) and dist/ffta2-1screen-patcher.py (make_patcher.py).
+Needs rom/ffta2.nds (the clean dump) and dist/ffta2-1screen-patcher.py (make_patcher.py);
+with rom/ffta2-eu.nds the Europe cases run too.
 Every ROM the patcher accepts is written to build/t27/ok_<case>.nds for a boot test
 (scripts/boot_check.sh); refused cases must leave no output file.
 """
@@ -67,9 +68,25 @@ def main():
                 failed.append("clean_deck_same")
         if d != "deck" and os.path.exists(dst):
             os.remove(dst)                      # keep one clean build for the boot test
-    # 2. a ROM that is not FFTA2 USA
-    bad = bytearray(clean); bad[0xC:0x10] = b"A6FP"
-    expect("other_game", bytes(bad), False, "not Final Fantasy Tactics A2 (USA)")
+    # 2. a ROM that is not a version of FFTA2 the patcher has the mod for
+    bad = bytearray(clean); bad[0xC:0x10] = b"A6FX"
+    expect("other_game", bytes(bad), False, "not a version of Final Fantasy Tactics A2", "USA (A6FE)", "Europe (A6FP)")
+    # 2b. the Europe ROM (ticket 44): picked by its game code, same ROM as the build script's
+    eu = os.path.join(ROOT, "rom", "ffta2-eu.nds")
+    if os.path.exists(eu):
+        dst = expect("eu_deck", open(eu, "rb").read(), True, "clean FFTA2 (Europe)")
+        ref = os.path.join(ROOT, "build", "ffta2-eu.nds")
+        if os.path.exists(dst) and os.path.exists(ref):
+            same = open(dst, "rb").read() == open(ref, "rb").read()
+            print("%s eu_deck is the same ROM as build/ffta2-eu.nds (patch.py)" % ("PASS" if same else "FAIL"))
+            if not same:
+                failed.append("eu_deck_same")
+        # the USA code in a Europe ROM would crash: a ROM whose code says USA but whose bytes are
+        # Europe's is refused by the hashes of the places the mod changes
+        fake = bytearray(open(eu, "rb").read()); fake[0xC:0x10] = b"A6FE"
+        expect("eu_as_usa", bytes(fake), False, "place(s)")
+    else:
+        print("SKIP eu_deck: no rom/ffta2-eu.nds")
     # 3. another mod changed two places this mod needs: refused, both named
     clash = bytearray(clean)
     for a in (0x0201EA60, 0x020B145C):

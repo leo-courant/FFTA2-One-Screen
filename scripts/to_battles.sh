@@ -9,7 +9,7 @@
 # Writes states/battles/b<Q>_place.dst (unit placement) and b<Q>.dst (the fight, after the
 # first turns), and both-screen pictures to shots/t24/battles/.
 set -e
-P=.venv/bin/python; T=states/battles; O=shots/t24/battles; mkdir -p $T $O
+P=.venv/bin/python; ST=${STATES:-states}; T=$ST/battles; O=${O:-shots/t24/battles}; mkdir -p $T $O     # STATES, ROM: another version of the game
 export SDL_VIDEODRIVER=dummy
 rep() { n=$1; s=""; while [ $n -gt 0 ]; do s="$s,$2"; n=$((n-1)); done; echo "$s"; }
 ROAD="DOWN12,w60,DOWN12,w60,LEFT12,w60,LEFT12,w60,UP12,w60,RIGHT12,w60,A12,w150"
@@ -21,7 +21,7 @@ one() {
     q=${1%%:*}
     # every quest's opening scene is over by 160 presses (A on unit placement only repeats
     # a "party is full" message)
-    QUEST=$1 $P scripts/play.py states/s_worldmap.dst $T/b${q}_place.dst \
+    QUEST=$1 $P scripts/play.py $ST/s_worldmap.dst $T/b${q}_place.dst \
         "$ROAD$(rep 160 A,w80),w60,sb${q}_place" $O >/dev/null 2>&1
     # B B leaves the unit list, X then Up+A = begin with this party, A then Up+A = the first
     # clan privilege, then the opening turns play by themselves

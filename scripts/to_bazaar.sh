@@ -10,7 +10,7 @@
 # (Flora, 12th) and Silver Liquid (Philtres, 4th) are all one-star, which makes grade C:
 # a Platinum Shield.  Left/Right change the loot kind.
 set -e
-P=.venv/bin/python; T=states/late; O=shots/t33/states; mkdir -p $O
+P=.venv/bin/python; T=${STATES:-states}/late; O=${O:-shots/t33/states}; mkdir -p $O     # STATES, ROM: another version of the game
 export SDL_VIDEODRIVER=dummy
 play() { $P scripts/play.py "$1" "$2" "$3" $O >/dev/null 2>&1; echo "  $2"; }
 

@@ -8,6 +8,14 @@ typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 
+/* Game addresses are written as they are in the USA version, inside GA(): addr.h, which
+   scripts/patch.py makes for the version being built (docs/regions.tsv), gives each its
+   place in that version.  One the table lacks stops the compile (GA_0x... undeclared). */
+#include "addr.h"
+#define GA(a) GA_##a
+#define STR_(x) #x
+#define STR(x) STR_(x)
+
 /* big functions that run at most once a frame are compiled as Thumb code: the blob's room
    is fixed (BLOB_RESERVE), and the linker adds the jumps between the two kinds.  Not for
    functions with 64-bit multiplication (Thumb needs a library routine for that). */
@@ -74,13 +82,13 @@ static u8 sel_spoilt;     /* this press is no longer a tap or a hold */
    clears it (event opcode 0x11, in every one of them).  Ticket 40: the word tested
    before, 0x02124104, stays 2 through some endings.  0x0212418C (1 on the world map
    and in its top menus, 2 in everything entered from there) is no battle signal either. */
-#define BATTLE_OVER  (*(volatile u8 *)0x0212EF07 != 0)
+#define BATTLE_OVER  (*(volatile u8 *)GA(0x0212EF07) != 0)
 /* 0x02127D00 holds a pointer (into the battle's heap) from the battle's opening
    scene to the end of its results, and 0 on the world map and in everything
    entered from it: the one word that told the two apart across all 57 test
    screens of battles 1 and 2 and the menus (ticket 08, 2026-11-23).  The word at
    0x0212418C used before stays 2 on the world map after a battle. */
-#define BATTLE_OBJ   (*(volatile u32 *)0x02127D00 != 0)
+#define BATTLE_OBJ   (*(volatile u32 *)GA(0x02127D00) != 0)
 /* in a battle scene, its own sub-screens (unit sheet, View Abilities) and results included */
 static u8 in_battle;
 
@@ -175,7 +183,7 @@ extern int tile_cfg[4];
 #define TEXT_TEX   (TEX_ADDR + 0x1000)   /* 512x32, 4 colours: two lines of 64 text cells */
 /* the game's battle texture heap (vram_scene_setup, mode 2): *TEX_HEAP_PTR is
    { start, size, free list, used list }, list nodes { prev, next, start, size } */
-#define TEX_HEAP_PTR (*(volatile u32 *)0x0212F048)
+#define TEX_HEAP_PTR (*(volatile u32 *)GA(0x0212F048))
 #define TEXT_CELLS 64
 
 #define GX(port)   (*(volatile u32 *)(0x04000400 + (port) * 4))
@@ -383,7 +391,7 @@ static u8 OV_BUF[8 * OV_STRIDE] __attribute__((aligned(4)));   /* one band: 8 ro
    live there, and Item Info loads the item sheet (file 0x1F, slot 26) by itself.
    Set Abilities loads the ability sheet (file 0x1E, slot 25) with the item sheet
    as its second picture, so the item sheet alone is not enough (ticket 32). */
-#define RES_LOADED(slot) (*(volatile u32 *)(0x0212E4E8 + (slot) * 0x20 + 0xC))
+#define RES_LOADED(slot) (*(volatile u32 *)(GA(0x0212E4E8) + (slot) * 0x20 + 0xC))
 #define ITEM_PANEL  (RES_LOADED(26) && !RES_LOADED(25))
 
 /* Change Jobs: what a job changes is only on the info screen.  While the Jobs
@@ -393,7 +401,7 @@ static u8 OV_BUF[8 * OV_STRIDE] __attribute__((aligned(4)));   /* one band: 8 ro
    JOBS_LIST: 3 while Change Jobs is open (2 and 1 in Change Equipment, else 0).
    (View Abilities needs nothing like it: A on a category opens the game's own
    ability list on the gameplay screen.) */
-#define JOBS_LIST   (*(volatile u32 *)0x021326D4 == 3)
+#define JOBS_LIST   (*(volatile u32 *)GA(0x021326D4) == 3)
 static u8 jobs_panel;
 
 /* Bazaar (ticket 33): the loot kinds a recipe takes, the loot sent for each, the
@@ -405,7 +413,7 @@ static u8 jobs_panel;
    BAZAAR: the word is 5 from the recipe list until the bazaar is left (0 in every
    other menu seen); after a trade the info screen shows the new item's sheet
    instead, with no row labels, so nothing is drawn then. */
-#define BAZAAR      (*(volatile u32 *)0x0212EA88 == 5)
+#define BAZAAR      (*(volatile u32 *)GA(0x0212EA88) == 5)
 #define BZ_PITCH    24                    /* a row and its kind icon; the current kind's glow is cut by 3 px */
 #ifndef BZ_DEBUG
 #define BZ_DEBUG    0                     /* 1: test builds draw the rows off screen (to see what lies under them) */
@@ -1074,7 +1082,7 @@ __attribute__((used)) SMALL void hud3d_draw(void)
     }
     if (!banner_enabled)
         return;
-    if (*(volatile int *)0x02131BD0)
+    if (*(volatile int *)GA(0x02131BD0))
         return;                         /* a Scion's animation (dual_state +0x18, ticket 26) */
     if (BATTLE_OVER)
         return;                         /* decided: results and law bonus need no objective, law or turn order */
@@ -1506,7 +1514,7 @@ __attribute__((naked, used)) void swap_stub(void)   /* call at 0x0201E274 */
     __asm__("push {r0, r1, r2, r3, r12, lr}\n"
             "bl hud3d_draw\n"
             "pop {r0, r1, r2, r3, r12, lr}\n"
-            "ldr r12, =0x01FFB51C\n"   /* the game's swap-buffers routine */
+            "ldr r12, =" STR(GA(0x01FFB51C)) "\n"   /* the game's swap-buffers routine */
             "bx r12\n"
             ".ltorg\n");
 }
@@ -1545,12 +1553,12 @@ static int info_screen_is_menu(void)
  * The third place is the Retire question, which only takes the bit for as long
  * as it is up: it gets a word of its own, so the layout stays.
  * The words also tell overlay 4 from whatever else is loaded there. */
-#define AUC_POW 0x0213E0B6
+#define AUC_POW GA(0x0213E0B6)
 static u32 auction_ask;
 
 static SMALL int auction_check(void)
 {
-    static const u32 lit[4] = { 0x02139158, 0x0213978C, 0x0213DC54, 0x0213CB60 };
+    static const u32 lit[4] = { GA(0x02139158), GA(0x0213978C), GA(0x0213DC54), GA(0x0213CB60) };
     u32 is = *(volatile u32 *)lit[0];
     if (is != POWCNT1 && is != AUC_POW)
         return 0;
@@ -1694,10 +1702,10 @@ int tile_cfg[4] = { 0x454C4954, 0, 0, 0 };
  * side areas, and shown on the gameplay screen.
  * dual_state (0x02131BB8): +0x18 the mode is on, +4 the two-screen picture has begun (the
  * lead-in, where the battle zooms out and fades, comes first), +0x14 frame parity. */
-#define DUAL_STATE ((volatile int *)0x02131BB8)
+#define DUAL_STATE ((volatile int *)GA(0x02131BB8))
 #define DUAL_ON    (DUAL_STATE[6])
 #define DUAL_VIEW  (DUAL_STATE[6] && DUAL_STATE[1])
-#define DUAL_SPRITE_PROJ ((volatile int *)0x027E10B4)   /* even frames' stored projection */
+#define DUAL_SPRITE_PROJ ((volatile int *)GA(0x027E10B4))   /* even frames' stored projection */
 
 static void dual_projection(int *m)
 {
@@ -1718,7 +1726,7 @@ static void dual_projection(int *m)
    battlefield (a display capture), to show it small at the Scion's feet.  While the screen
    is black the squeeze is off, so the photograph is the game's own, at its own size. */
 #define DUAL_PHOTO (DUAL_ON && !DUAL_STATE[1] && (REG16(0x04000054) & 31) == 16)
-#define SPRITE_PROJ ((volatile int *)0x027E1274)        /* the stored projection sprites use */
+#define SPRITE_PROJ ((volatile int *)GA(0x027E1274))        /* the stored projection sprites use */
 static int photo_saved[4];
 static u8 photo_on;
 
@@ -1742,7 +1750,7 @@ static void dual_photo(int on)
    2D picture with the same weights: the same sum, with the new part sharp.  The captures
    are of that finished picture, taken in turns into banks C and D, 30 a second as in the
    game, so the trails are as long. */
-#define DUAL_BLEND ((volatile u8 *)0x02131BEC)
+#define DUAL_BLEND ((volatile u8 *)GA(0x02131BEC))
 #define BG2CNT_A   0x0400000C
 #define TRAIL_BG   0x4884           /* BG2: 256x256 direct-colour bitmap at 0x06020000, on top */
 static u8 trail_on, trail_flip, trail_tick, trail_seen, trail_held;
@@ -1810,7 +1818,7 @@ void *glow_obj;
 __attribute__((used)) void glow_affine(int pa, int pb, int pc, int pd, int cx, int cy, int x1, int y1)
 {
     if (!DUAL_VIEW) {
-        ((void (*)(int, int, int, int, int, int, int, int))0x02083834)(pa, pb, pc, pd, cx, cy, x1, y1);
+        ((void (*)(int, int, int, int, int, int, int, int))GA(0x02083834))(pa, pb, pc, pd, cx, cy, x1, y1);
         return;
     }
     /* (it is never turned: pb and pc are 0 in all six, and the picture is round) */
@@ -1834,7 +1842,7 @@ __attribute__((naked, used)) void glow_stub(void)
    the middle of a frame: not during the two-screen picture. */
 __attribute__((naked, used)) void glow_layers_stub(void)
 {
-    __asm__("ldr r12, =0x02131BB8\n"
+    __asm__("ldr r12, =" STR(GA(0x02131BB8)) "\n"
             "ldr r3, [r12, #0x18]\n"
             "ldr r12, [r12, #4]\n"
             "cmp r3, #0\n"
@@ -1847,14 +1855,14 @@ __attribute__((naked, used)) void glow_layers_stub(void)
 __attribute__((naked, used)) void glow_blend_stub(void)
 {
     __asm__("push {r0, r1}\n"
-            "ldr r12, =0x02131BB8\n"
+            "ldr r12, =" STR(GA(0x02131BB8)) "\n"
             "ldr r0, [r12, #0x18]\n"
             "ldr r1, [r12, #4]\n"
             "cmp r0, #0\n"
             "cmpne r1, #0\n"
             "pop {r0, r1}\n"
             "bxne lr\n"
-            "ldr r12, =0x02004B68\n"
+            "ldr r12, =" STR(GA(0x02004B68)) "\n"
             "bx r12\n"
             ".ltorg\n");
 }
@@ -1927,7 +1935,7 @@ SMALL void dual_frame(void)
     dual_photo(DUAL_PHOTO ? 1 : 0);
     if (DUAL_VIEW)
         DUAL_STATE[5] = 1;          /* take its odd path: 3D on the bottom screen */
-    ((void (*)(void))0x020F94F8)();
+    ((void (*)(void))GA(0x020F94F8))();
     if (!DUAL_VIEW) {
         trail_frame(0);
         if (dual_was)
@@ -2019,7 +2027,7 @@ int map_cell_visible(const short *view, const short *cell)
 #define BACK_H (192 + 2 * V_MARGIN)
 __attribute__((used)) void backdrop_margins(short *x, short *y, int w, int h)
 {
-    ((void (*)(short *, short *))0x0208FAC0)(x, y);
+    ((void (*)(short *, short *))GA(0x0208FAC0))(x, y);
     *x -= ((SIDE_MARGIN * 4096 + BACK_W - 1) / BACK_W * w) >> 12;
     *y -= ((V_MARGIN * 4096 + BACK_H - 1) / BACK_H * h) >> 12;
 }
@@ -2042,7 +2050,7 @@ extern int edge_px, edge_py;
 
 void layer_draw(char *obj)
 {
-    void (*draw)(char *) = (void (*)(char *))0x020D4BE0;
+    void (*draw)(char *) = (void (*)(char *))GA(0x020D4BE0);
     draw(obj);
     int n = *(u8 *)(obj + 0x3A);
     const short *q = *(const short **)(obj + 0x74);     /* 0x2C bytes per quad */
@@ -2220,7 +2228,7 @@ static int sdiv(int a, int b)
 
 void sprite_fix(void)
 {
-    int **queue = *(int ***)(*(u32 *)0x01FFCF3C);   /* the routine's own pointer to the queue */
+    int **queue = *(int ***)(*(u32 *)GA(0x01FFCF3C));   /* the routine's own pointer to the queue */
     int *e = (int *)((char *)queue[2] - 0xA0);      /* the entry just added */
     if (e == sprite_last || wide_x == 4096 || BATTLE_OBJ)
         return;
@@ -2396,7 +2404,7 @@ static void tall_widen(int *q)
 
 SMALL void queue_widen(void)
 {
-    int *q = *(int **)(*(u32 *)0x01FFCF3C);
+    int *q = *(int **)(*(u32 *)GA(0x01FFCF3C));
 #ifndef WIDEN_OFF
 #define WIDEN_OFF 0
 #endif
@@ -2520,7 +2528,7 @@ __attribute__((naked, used)) void queue_stub(void)   /* at 0x0208F97C, was bl 0x
     __asm__("push {r0, r1, r2, r3, r12, lr}\n"
             "bl queue_widen\n"
             "pop {r0, r1, r2, r3, r12, lr}\n"
-            "ldr r12, =0x01FFB390\n"
+            "ldr r12, =" STR(GA(0x01FFB390)) "\n"
             "bx r12\n"
             ".ltorg\n");
 }
@@ -2835,7 +2843,7 @@ static short *bar_quad;
  * and the cut's texel columns carry the stripes on to the left edge and as far to
  * the right, and the slanted end goes to the real edge.  The lettering stays. */
 #define BAR_CUT  216
-#define BATTLE_PHASE  (*(volatile u8 *)0x0212EE26)   /* 7 = "Complete!" (event opcode 0x23) */
+#define BATTLE_PHASE  (*(volatile u8 *)GA(0x0212EE26))   /* 7 = "Complete!" (event opcode 0x23) */
 
 /* ---- still pictures fill the wide screen (ticket 12) ----------------------
  * A full-screen still (the title background) has no more picture beyond its
@@ -3068,7 +3076,7 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
     short *moved_lines[8];
     int nl = 0;
     if (bazaar_rows && dy)
-        for (char *n = **(char ***)0x0204CDB0; n && nl < 8; n = *(char **)(n + 4)) {
+        for (char *n = **(char ***)GA(0x0204CDB0); n && nl < 8; n = *(char **)(n + 4)) {
             short *p = (short *)(n + 10);
             if (p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h) {
                 p[1] += dy;
@@ -3084,13 +3092,13 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
 }
 
 /* the game's three window kinds, each called from the window list walker */
-void window_draw(short *win)  { window_draw_with(win, (void (*)(short *))0x020525E8); }
+void window_draw(short *win)  { window_draw_with(win, (void (*)(short *))GA(0x020525E8)); }
 void window_draw_speech(short *win)
 {
     speech_frame = frame_no;
-    window_draw_with(win, (void (*)(short *))0x0204F944);
+    window_draw_with(win, (void (*)(short *))GA(0x0204F944));
 }
-void window_draw_other(short *win)  { window_draw_with(win, (void (*)(short *))0x0204FFFC); }
+void window_draw_other(short *win)  { window_draw_with(win, (void (*)(short *))GA(0x0204FFFC)); }
 
 int text_line_x(int x, int y)
 {
@@ -3122,9 +3130,9 @@ int text_line_x(int x, int y)
    over the copy, each rectangle moved as the mod moved its window (ticket 30). */
 SMALL short *mist_holes(u8 *n)
 {
-    const short *s = (const short *)0x021299F4;
-    short *d = (short *)0x02129A0C;
-    *n = *(u8 *)0x021299E8;
+    const short *s = (const short *)GA(0x021299F4);
+    short *d = (short *)GA(0x02129A0C);
+    *n = *(u8 *)GA(0x021299E8);
     for (int i = 0; i < 3; i++, s += 4, d += 4) {
         int x = (s[0] + s[2]) >> 1, dx = text_line_x(x, ((s[1] + s[3]) >> 1) - 6) - x;
         d[0] = (short)(s[0] + dx);
@@ -3132,7 +3140,7 @@ SMALL short *mist_holes(u8 *n)
         d[1] = (short)(s[1] + text_dy);
         d[3] = (short)(s[3] + text_dy);
     }
-    return (short *)0x02129A0C;
+    return (short *)GA(0x02129A0C);
 }
 
 __attribute__((naked, used)) void layout_obj_stub(void)   /* at 0x020B2E98 */
@@ -3237,7 +3245,7 @@ __attribute__((naked, used)) void list_stub(void)
             "mov r0, r1\n"
             "bl list_fix\n"
             "pop {r0, r1, r2, r3, r12, lr}\n"
-            "ldr r12, =0x020B3208\n"
+            "ldr r12, =" STR(GA(0x020B3208)) "\n"
             "bx r12\n"
             ".ltorg\n");
 }

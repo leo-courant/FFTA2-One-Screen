@@ -1,6 +1,6 @@
 # FFTA2 Single-Screen Mod
 
-A patch for Final Fantasy Tactics A2 (Nintendo DS, USA) that makes the game fully playable on one display in an emulator. The Steam Deck OLED is the tested setup; other single-display devices are expected to work.
+A patch for Final Fantasy Tactics A2 (Nintendo DS, USA and Europe) that makes the game fully playable on one display in an emulator. The Steam Deck OLED is the tested setup; other single-display devices are expected to work.
 
 ## Language
 

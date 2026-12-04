@@ -6,7 +6,7 @@ rules, turn order) live on the 256x192 gameplay screen so that all of it is
 visible at all times?  Three structurally different variants, composited from
 real screenshots, written to one self-contained HTML page with a switcher.
 
-run:  .venv/bin/python prototype/make_hud_prototype.py   (from ~/ffta2-mod)
+run:  .venv/bin/python prototype/make_hud_prototype.py   (from the repo root)
 """
 import base64
 import io

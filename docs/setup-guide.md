@@ -11,18 +11,18 @@ with any emulator that can do the four things listed under [What the emulator mu
 
 ## 1. Your ROM
 
-You need your own dump of the US cartridge, *Final Fantasy Tactics A2: Grimoire of the Rift*
-(game code `A6FE`). This project does not provide ROMs and does not link to them.
+You need your own dump of the US or European cartridge, *Final Fantasy Tactics A2: Grimoire
+of the Rift*. This project does not provide ROMs and does not link to them.
 
-Check your file before patching. It must be exactly this:
+Check your file before patching. It must be exactly one of these:
 
-| | |
-| --- | --- |
-| Size | 134,217,728 bytes (128 MiB) |
-| CRC32 | `5826b0b0` |
-| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` |
+| | US (game code `A6FE`) | Europe (game code `A6FP`) |
+| --- | --- | --- |
+| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
+| CRC32 | `5826b0b0` | `adb2d534` |
+| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` |
 
-European and Japanese versions will not work, and neither will ROMs that are trimmed. If you
+The Japanese version does not work yet, and neither do ROMs that are trimmed. If you
 want this mod together with another one (a rebalance, for example), see
 [With other mods](#with-other-mods): your ROM won't match these numbers then, and that is fine.
 
@@ -55,7 +55,8 @@ use `16x9` and let the emulator keep that shape (thin bars at the sides), or
 ## 3. Patch
 
 The patch files are `ffta2-1screen-deck.bps`, `ffta2-1screen-16x9.bps` and
-`ffta2-1screen-4x3.bps`, in the BPS format. Apply yours to your ROM with any BPS patcher.
+`ffta2-1screen-4x3.bps`, in the BPS format; for the European ROM, the same names with `-eu`
+(`ffta2-1screen-eu-deck.bps` and so on). Apply yours to your ROM with any BPS patcher.
 [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) runs in the browser, on a phone
 too; Flips is a common one on PC. The patch carries the checksum of the ROM in step 1. If the patcher reports a checksum mismatch,
 your ROM is a different one, and the result won't work: don't use it. Keep the original

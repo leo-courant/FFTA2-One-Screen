@@ -1,8 +1,29 @@
 """Shared helper: open ROM + state quietly."""
 import os, sys
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy"); os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from desmume.emulator import DeSmuME
-BLOB_ADDR = 0x02143E20
+import regions
+BLOB_ADDR = 0x02143E20      # USA and Europe; blob_addr(rom) for any version
+
+
+def region(rom):
+    """"us", "eu" or "jp", from the ROM's game code."""
+    return regions.region_of(rom) or "us"
+
+
+def blob_addr(rom):
+    return regions.REGIONS[region(rom)]["blob_addr"]
+
+
+def addr(rom):
+    """g = addr(rom); g(0x02093964) gives where that USA address is in the ROM's version."""
+    return regions.Addr(region(rom))
+
+
+def mod_rom(rom):
+    """The usual mod build for the ROM's version: the one its test states were made on."""
+    return {"us": "build/ffta2-1screen.nds"}.get(region(rom), "build/ffta2-%s.nds" % region(rom))
 
 
 def rom_blob(rom):
@@ -11,7 +32,7 @@ def rom_blob(rom):
     d = open(rom, "rb").read()
     u32 = lambda o: int.from_bytes(d[o:o + 4], "little")
     lst = 0x4000 + u32(0x4000 + 0xBA0) - 0x02000000
-    if u32(0x4000 + 0xBA4) - u32(0x4000 + 0xBA0) < 36 or u32(lst + 24) != BLOB_ADDR:
+    if u32(0x4000 + 0xBA4) - u32(0x4000 + 0xBA0) < 36 or u32(lst + 24) != blob_addr(rom):
         return None
     n = u32(lst + 28)
     return d[lst - n:lst]
@@ -23,8 +44,9 @@ def rom_bss(rom):
     d = open(rom, "rb").read(0x4000 + 0x130000)
     u32 = lambda o: int.from_bytes(d[o:o + 4], "little")
     lst = 0x4000 + u32(0x4000 + 0xBA0) - 0x02000000
-    n = u32(lst + 28) if u32(lst + 24) == BLOB_ADDR else 0
-    return BLOB_ADDR + n, u32(lst + 32) if n else 0
+    at = blob_addr(rom)
+    n = u32(lst + 28) if u32(lst + 24) == at else 0
+    return at + n, u32(lst + 32) if n else 0
 
 
 def view_settings(blob):
@@ -42,29 +64,32 @@ def boot(state=None, rom="rom/ffta2.nds", frames=3):
         if b:
             b += bytes(-len(b) % 4)
             for i in range(0, len(b), 4):
-                emu.memory.write_long(0x02143E20 + i, int.from_bytes(b[i:i+4], "little"))
+                emu.memory.write_long(blob_addr(rom) + i, int.from_bytes(b[i:i+4], "little"))
             # the mod's variables start at zero, as they did when they sat in the blob
             at, n = rom_bss(rom)
             for i in range(0, n, 4):
                 emu.memory.write_long(at + i, 0)
             # and re-apply the code patches (hooks) the state's RAM predates, or undo the
             # ones it carries that this ROM lacks (patch.py --no-hooks, ticket 02)
-            new = open(rom, "rb").read()[0x4000:0x4000 + 0x121660]
-            old = open("rom/ffta2.nds", "rb").read()[0x4000:0x4000 + 0x121660]
-            mod = open(os.environ.get("STATE_ROM", "build/ffta2-1screen.nds"), "rb").read()[0x4000:0x4000 + 0x121660]
+            R = regions.REGIONS[region(rom)]
+            clean = open(regions.rom_path(region(rom)), "rb").read()
+            size = int.from_bytes(clean[0x2C:0x30], "little") - 0x18      # the static ARM9 binary, without its autoload list
+            new = open(rom, "rb").read()[0x4000:0x4000 + size]
+            old = clean[0x4000:0x4000 + size]
+            mod = open(os.environ.get("STATE_ROM", mod_rom(rom)), "rb").read()[0x4000:0x4000 + size]
             for i in range(0, len(new), 4):
-                if (new[i:i+4] != old[i:i+4] or mod[i:i+4] != old[i:i+4]) and i != 0x7F44:   # keep the state's heap start
+                if (new[i:i+4] != old[i:i+4] or mod[i:i+4] != old[i:i+4]) and i != R["arena_lo"] - 0x02000000:   # keep the state's heap start
                     emu.memory.write_long(0x02000000 + i, int.from_bytes(new[i:i+4], "little"))
     for _ in range(frames): emu.cycle(False)
     return emu
 
 
-def save_clean(emu, path, tries=240):
+def save_clean(emu, path, tries=240, at=BLOB_ADDR):
     """Save a state at a frame where the CPU is not inside the mod's code (program counter
     and live stack), so the state also runs on later builds, whose code has moved.
     Returns how many frames were waited, or None if every frame was inside (saved anyway)."""
     m, r = emu.memory.unsigned, emu.memory.register_arm9
-    inside = lambda v: BLOB_ADDR <= v < BLOB_ADDR + 0x8000
+    inside = lambda v: at <= v < at + 0x8000
     for n in range(tries):
         sp = r.sp & 0xFFFFFFFC
         stack = [m.read_long(a) for a in range(sp, min(sp + 0x400, 0x027E3F80), 4)] if 0x027E0000 <= sp < 0x027E4000 else []
