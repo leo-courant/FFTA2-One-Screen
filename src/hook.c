@@ -752,7 +752,7 @@ static void ov_band_draw(int ty)
     *bank = old;
 }
 
-static void ov_copy(int restore)
+static SMALL void ov_copy(int restore)
 {
     while (VCOUNT != 217)                   /* 48 KB takes a while: start right after a pick-up */
         ;
@@ -856,7 +856,7 @@ static void hud_end(void)
     GX(G_MODE) = 2;
 }
 
-static void ov_texture(void)
+static SMALL void ov_texture(void)
 {
     GX(G_TEXIMAGE) = (ov_tex >> 3) | (5u << 20) | (5u << 23) | (4u << 26) | (1u << 29);
     GX(G_PLTT_BASE) = OV_PAL >> 4;
@@ -864,7 +864,7 @@ static void ov_texture(void)
     GX(G_COLOR) = 0x7FFF;
 }
 
-static void ov_quad(int x, int y, int s0, int t0, int s1, int t1)
+static SMALL void ov_quad(int x, int y, int s0, int t0, int s1, int t1)
 {
     ov_texture();
     quad(x, y, x + s1 - s0, y + t1 - t0, s0, t0);
@@ -1580,13 +1580,14 @@ __attribute__((naked, used)) void swap_stub(void)   /* call at 0x0201E274 */
 #ifdef MAP_ART
 static SMALL void map_art_frame(void);
 #endif
+static SMALL void title_art_frame(void);
 
 /* Is the info screen a menu's?  Menus build it from 16-colour tile layers only,
    the one kind the overlay can redraw.  Story scenes, after-battle dialogue and
    the title show a 256-colour picture layer there instead; the overlay is not
    offered then (ticket 31: its panel would be noise, and those scenes show the
    memory where the overlay parks bank A's contents). */
-static int info_screen_is_menu(void)
+static SMALL int info_screen_is_menu(void)
 {
 #ifdef OV_ANYWHERE                          /* guard test builds only (ticket 25) */
     return 1;
@@ -1638,6 +1639,7 @@ SMALL void frame_hook(u16 *keys)
 #ifdef MAP_ART
     map_art_frame();
 #endif
+    title_art_frame();
     u16 held = keys[0], pressed = keys[1];
     auction = (u8)auction_check();
     auction_project(auction);
@@ -1799,7 +1801,7 @@ static void dual_projection(int *m)
 static int photo_saved[4];
 static u8 photo_on;
 
-static void dual_photo(int on)
+static SMALL void dual_photo(int on)
 {
     static const u8 word[4] = { 0, 5, 12, 13 };
     if (on == photo_on)
@@ -2034,7 +2036,7 @@ SMALL void dual_frame(void)
 #define AUC_DX (-(VIEW_W - 256) / 2)
 #define AUC_DY ((VIEW_H - 192) / 2)
 static int auc_sx, auc_sy;
-static void auction_project(int on)
+static SMALL void auction_project(int on)
 {
     /* the corner of the 4:3 picture goes exactly to the corner of the wide one: an odd
        unit would eat into the nudge and show as hairlines between pieces */
@@ -2267,6 +2269,7 @@ static int edge_shift(void)
 #define RECT_SLOTS 12
 struct rect { short x0, y0, x1, y1, shift, dy; };
 
+
 /* ---- sprites that sit on a moved corner ornament ---------------------------
  * Animated sprites (units, map markers, the world map's weather icon) are
  * queued by FUN_02034164: each gets a 0xA0-byte entry whose 4x4 matrix at
@@ -2279,6 +2282,40 @@ struct rect { short x0, y0, x1, y1, shift, dy; };
 static struct rect prev_rects[], moved_rects[];
 static int moved_count;
 static int prev_count;
+
+/* ---- smaller cards, bubbles and portraits (ticket 55) -----------------------
+ * At the view's scale the portraits' pixels show.  On the wide screen a battle
+ * info card (a layout object: panel, numbers and portrait), a speech bubble (a
+ * window, with its speaker's portrait) and the text lines on either are drawn
+ * ZOOM_K/4096 their size: a scale about an anchor on the screen, put in front of
+ * the game's own matrix commands.  The 3D hardware does it, so every pixel of the
+ * art keeps the same size.  The anchor is the thing's bottom, at the screen edge
+ * the mod slid it to (its middle if it stayed).  zoom_mask: bit i is set when
+ * moved_rects[i] is zoomed, for the lines on it. */
+#ifndef ZOOM_K
+#define ZOOM_K 4096
+#endif
+#define ZOOM_ON  (ZOOM_K != 4096 && wide_x != 4096)
+#define G_SCALE 0x1B
+#define G_TRANS 0x1C
+static u32 zoom_mask;
+/* the scale about the anchor of moved_rects[i], for what is drawn next */
+static SMALL __attribute__((noinline)) void rect_zoom(int i)
+{
+    const struct rect *r = &moved_rects[i];
+    volatile u32 *gx = &GX(G_SCALE);        /* gx[1] is G_TRANS */
+    int sh = r->shift, x = sh + (sh > 0 ? r->x1 : sh < 0 ? r->x0 : (r->x0 + r->x1) >> 1), y = r->y1 + r->dy;
+    zoom_mask |= 1u << i;
+    gx[1] = (u32)x;
+    gx[1] = (u32)y;
+    gx[1] = 0;
+    gx[0] = ZOOM_K;
+    gx[0] = ZOOM_K;
+    gx[0] = 4096;
+    gx[1] = (u32)-x;
+    gx[1] = (u32)-y;
+    gx[1] = 0;
+}
 extern int tile_cfg[4];
 static int *sprite_last;
 
@@ -2295,7 +2332,7 @@ static int sdiv(int a, int b)
     return neg ? -(int)q : (int)q;
 }
 
-void sprite_fix(void)
+SMALL void sprite_fix(void)
 {
     int **queue = *(int ***)(*(u32 *)GA(0x01FFCF3C));   /* the routine's own pointer to the queue */
     int *e = (int *)((char *)queue[2] - 0xA0);      /* the entry just added */
@@ -2366,7 +2403,7 @@ static int tall_grow(int lo, int hi, int old, int full, int mid)
     return need <= half ? 4096 : sdiv(need << 11, half) << 1;
 }
 
-static int scale12(int v, int c, int k)
+static __attribute__((noinline)) int scale12(int v, int c, int k)
 {
     return c + (int)(((long long)(v - c) * k) >> 12);
 }
@@ -2382,7 +2419,7 @@ static int scale12(int v, int c, int k)
    battlefields of quests 18, 23 and 24 is drawn as tiling quads somewhat larger than the
    old picture, straight (texture turned) or rotated; those exactly as wide as the old
    picture are left to queue_widen. */
-static __attribute__((noinline)) void quad_grow(int *e, int tall)
+static SMALL __attribute__((noinline)) void quad_grow(int *e, int tall)
 {
     int tile = tile_cfg[1];
     int oldx = tile ? 4096 : tall ? tall_x : wide_x, oldy = tile ? 4096 : tall ? tall_y : wide_y;
@@ -2458,7 +2495,7 @@ static __attribute__((noinline)) void quad_grow(int *e, int tall)
     } while (0);
 }
 
-static void tall_widen(int *q)
+static SMALL void tall_widen(int *q)
 {
     for (int *e = (int *)q[0]; e + 40 <= (int *)q[2];) {
         if (e[0] != QUEUE_OP) {
@@ -2643,6 +2680,9 @@ static SMALL void rects_new_frame(void)
         d[i] = f[i];
     prev_count = moved_count;
     moved_count = 0;
+#if ZOOM_K != 4096
+    zoom_mask = 0;
+#endif
     d = (volatile short *)&prev_ground;
     f = (const short *)&ground;
     for (int i = 0; i < 6; i++)
@@ -2921,6 +2961,15 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         r->x0 = e->box[0]; r->y0 = e->box[1]; r->x1 = e->box[2]; r->y1 = e->box[3];
         r->shift = (short)shift;
         r->dy = (short)dy;
+        /* a battle info card: 128 x 46 in a bottom corner (-2..126 x 144..190 at the
+           left), slid to its screen edge.  Its children and its portrait, drawn with its
+           matrix, come along.  In battle only: in the clan menus the card's object also
+           holds the pointer over the unit, and the world map's globe and the pub's Gil
+           box are as small.  At the bottom only: the results' EXP panels are as small.
+           40 high or more: the Gil box of a menu opened in battle is lower. */
+        /* (no test for the wide screen: on 4:3 nothing is slid, so nothing is listed here) */
+        if (ZOOM_K != 4096 && in_battle && !depth && r->y0 >= 140 && r->y1 - r->y0 >= 40 && r->x1 - r->x0 <= 132)
+            rect_zoom(moved_count - 1);
     }
     if (!bare)
         stage_check(e->box[0] + shift, e->box[1] + dy, e->box[2] + shift, e->box[3] + dy, 1);
@@ -2985,6 +3034,114 @@ static SMALL void bar_part(const int *scratch, int sa, int sb, int x0, int x1)
     still_vertex(sb, t0, x1, 0);
 }
 
+/* ---- the title shows both screens' art, one above the other (ticket 51) -----
+ * On the DS the title's picture runs over both screens: the top screen's half on
+ * the info screen (two 256-colour tile layers, BG0 the left half and BG2 the
+ * right, in its BG palette), the bottom half the gameplay screen's background
+ * (one 256x192 layout piece, a 256-colour texture).  In the wide view the two
+ * halves are stacked as one picture, the view's height tall and so 2/3 of that
+ * wide, centred, and the side areas show it mirrored at its edges.  The logo,
+ * the menu and the copyright line stay where they are.  The top half is copied
+ * from the info screen into texture memory while the title is up, 4 tile rows a
+ * frame, then its palette: texture 0x2000-0xDFFF in bank A and palette
+ * 0x3E00-0x3FFF, which the title and the difficulty menu (the same background)
+ * leave empty.  Everything comes from the player's ROM while the game runs. */
+#define STACK_EX   ((VIEW_W - 256) / 2)
+#define STACK_EY   ((VIEW_H - 192) / 2)
+#define STACK_L    (128 - VIEW_H / 3)              /* the picture's left and right edges */
+#define STACK_R    (128 + VIEW_H / 3)
+#define STACK_MS   ((STACK_L + STACK_EX) * 524288 / (VIEW_H / 3))   /* a side band, in 20.12 texels */
+#define STACK_OK   (VIEW_H > 192 && STACK_L + STACK_EX <= 2 * (VIEW_H / 3))   /* the band is no wider than the picture */
+#define TITLE_TEX  0x2000
+#define TITLE_LCDC ((u32 *)(0x06800000 + TITLE_TEX))
+#define TITLE_PAL  0x3E00
+#define TITLE_PAL_LCDC ((u16 *)(0x06894000 + TITLE_PAL))
+static u32 title_seen;                  /* frame_no + 1 when the title's background was last drawn; 0 = never */
+static u8 title_rows;                   /* tile rows of the top half in texture memory; 25 = all, palette too */
+static u8 title_stack;                  /* the piece being drawn is the title's background, stacked */
+static u32 title_buf[512];              /* one tile row, put together before the bank is borrowed */
+
+/* the title's background: a 256-colour piece, and the info screen in tile mode
+   with two 256-colour layers, BG0 and BG2, showing.  Once the top half is up the
+   game's quad becomes the lower half (scratch: as in layout_piece) and 1 is returned. */
+static SMALL int title_art(const short *piece, short *scratch)
+{
+    const u8 *tex = *(const u8 * const *)(piece + 10);
+    if (!STACK_OK || !edge_shift() || !tex || tex[6] != 4 ||
+        (REG32(DISPCNT_B) & 0x507) != 0x500 || !(REG16(BG0CNT_B) & REG16(BG0CNT_B + 4) & 0x80))
+        return 0;
+    title_seen = frame_no + 1;
+    if (title_rows != 25)
+        return 0;
+    scratch[4] = scratch[10] = STACK_L;
+    scratch[16] = scratch[22] = STACK_R;
+    scratch[5] = scratch[23] = 96;
+    scratch[11] = scratch[17] = 192 + STACK_EY;
+    return 1;
+}
+
+static SMALL u32 title_px(int x, int y)
+{
+    for (int l = 0; l < 2; l++) {
+        u16 cnt = REG16(BG0CNT_B + 4 * l);
+        const u16 *map = (const u16 *)(SUB_BGVRAM + ((cnt >> 8) & 31) * 0x800);
+        const u8 *chr = (const u8 *)(SUB_BGVRAM + ((cnt >> 2) & 15) * 0x4000);
+        u32 v = chr[(map[(y >> 3) * 32 + (x >> 3)] & 0x3FF) * 64 + (y & 7) * 8 + (x & 7)];
+        if (v)
+            return v;
+    }
+    return 0;
+}
+
+static SMALL void title_art_frame(void)
+{
+    /* off the title for half a second: copy again next time (the memory may be
+       another screen's by then).  0 = never seen: frame_no is near 0 after a boot
+       or a state load. */
+    if (!title_seen || title_seen + 29 < frame_no) {
+        title_rows = 0;
+        return;
+    }
+    if (title_rows == 25 || title_seen + 1 < frame_no)
+        return;
+    if (title_rows == 24) {
+        ov_safe(4);
+        u8 g = VRAMCNT_G;
+        VRAMCNT_G = 0x80;
+        for (int i = 0; i < 256; i++)
+            TITLE_PAL_LCDC[i] = SUB_BGPAL[i];
+        VRAMCNT_G = g;
+        title_rows = 25;
+        return;
+    }
+    for (int n = 0; n < 4; n++, title_rows++) {
+        u8 *b = (u8 *)title_buf;                   /* main memory: bytes are fine here */
+        for (int i = 0; i < 2048; i++)
+            b[i] = (u8)title_px(i & 255, title_rows * 8 + (i >> 8));
+        ov_safe(4);
+        u8 a = VRAMCNT_A;
+        VRAMCNT_A = 0x80;
+        u32 *d = TITLE_LCDC + title_rows * 512;
+        for (int i = 0; i < 512; i++)
+            d[i] = title_buf[i];
+        VRAMCNT_A = a;
+    }
+}
+
+/* one half of the stacked picture: the side bands mirrored, and the middle if asked */
+static SMALL void stack_row(int s0, int s1, int y0, int y1, int t0, int t1, int middle)
+{
+    int xs[4] = { -STACK_EX, STACK_L, STACK_R, 256 + STACK_EX };
+    int ss[4] = { s0 + STACK_MS, s0, s1, s1 - STACK_MS };
+    for (int i = 0; i < 3; i++)
+        if (i != 1 || middle) {
+            still_vertex(ss[i], t0, xs[i], y0);
+            still_vertex(ss[i], t1, xs[i], y1);
+            still_vertex(ss[i + 1], t1, xs[i + 1], y1);
+            still_vertex(ss[i + 1], t0, xs[i + 1], y0);
+        }
+}
+
 #ifdef MAP_ART
 /* the map of Ivalice's extended edges (ticket 36) */
 #include "map_art.c"
@@ -3011,6 +3168,14 @@ SMALL void still_edges(int *scratch)
     /* only a picture drawn one texel per pixel, unflipped */
     if (s1 - s0 != 256 << 12 || t1 - t0 != 192 << 12)
         return;
+    if (title_stack) {                  /* ticket 51: the lower half's sides, then the top half */
+        stack_row(s0, s1, 96, 192 + STACK_EY, t0, t1, 0);
+        GX(G_TEXIMAGE) = (TITLE_TEX >> 3) | (5u << 20) | (5u << 23) | (4u << 26);
+        GX(G_PLTT_BASE) = TITLE_PAL >> 4;
+        GX(G_BEGIN) = 1;                /* quads again: a group of its own (scripts/vram_guard.py files draws by group) */
+        stack_row(0, 256 << 12, -STACK_EY, 96, 0, 192 << 12, 1);
+        return;
+    }
     int ex = edge_shift(), ey = wide_y != 4096 ? edge_py : 0;
     /* per axis, three spans: the mirrored band before, the picture, the band after;
        position from..to and texture coordinate from..to */
@@ -3100,6 +3265,8 @@ SMALL int layout_piece(short *piece, short *scratch, int obj_y)
        mirror image around it when the quad is finished. */
     if (ax == 0 && ay == 0 && w == 256 && h == 192) {
         still_quad = scratch;
+        /* the title: this is the lower half of the stacked picture (ticket 51) */
+        title_stack = (u8)title_art(piece, scratch);
         return x;
     }
     if (ax + w <= 128)
@@ -3200,6 +3367,10 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
                 pc[5] = (u8)(c < 2 ? third : nw - 2 * third);
             }
     }
+#if ZOOM_K != 4096
+    GX(G_MODE) = 1;
+    GX(G_PUSH) = 0;                         /* a bubble's zoom goes here; popped after the draw */
+#endif
     if (moved_count < RECT_SLOTS) {
         moved_rects[moved_count].x0 = (short)x;
         moved_rects[moved_count].y0 = (short)y;
@@ -3207,6 +3378,8 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
         moved_rects[moved_count].y1 = (short)(y + h);
         moved_rects[moved_count].shift = (short)shift;
         moved_rects[moved_count].dy = (short)dy;
+        if (ZOOM_ON && draw == (void (*)(short *))GA(0x0204F944))    /* a speech bubble */
+            rect_zoom(moved_count);
         moved_count++;
     }
     /* the action name bar lies under the banner's rows by design (on 4:3 it keeps
@@ -3230,6 +3403,10 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
             }
         }
     draw(win);
+#if ZOOM_K != 4096
+    GX(G_MODE) = 1;
+    GX(G_POP) = 1;
+#endif
     while (nl)
         moved_lines[--nl][1] -= dy;
     win[8] = (short)x;
@@ -3246,6 +3423,8 @@ void window_draw_speech(short *win)
 }
 void window_draw_other(short *win)  { window_draw_with(win, (void (*)(short *))GA(0x0204FFFC)); }
 
+/* Called as a line is about to be drawn (text_line_stub): on a zoomed card or bubble
+   it is zoomed with it (ticket 55) */
 SMALL int text_line_x(int x, int y)
 {
     text_dy = 0;
@@ -3257,7 +3436,12 @@ SMALL int text_line_x(int x, int y)
         if (x >= moved_rects[i].x0 && x < moved_rects[i].x1 &&
             y >= moved_rects[i].y0 && y < moved_rects[i].y1) {
             text_dy = moved_rects[i].dy;
-            return x + moved_rects[i].shift;
+            x += moved_rects[i].shift;
+#if ZOOM_K != 4096
+            if ((zoom_mask >> i) & 1)
+                rect_zoom(i);
+#endif
+            return x;
         }
     /* on every other frame some lines are placed before their panel is drawn (the
        world map's place name): then last frame's panels decide, or the line would
@@ -3280,6 +3464,10 @@ SMALL short *mist_holes(u8 *n)
     const short *s = (const short *)GA(0x021299F4);
     short *d = (short *)GA(0x02129A0C);
     *n = *(u8 *)GA(0x021299E8);
+#if ZOOM_K != 4096
+    u32 zm = zoom_mask;
+    zoom_mask = 0;                          /* no line is being drawn here: no zoom commands */
+#endif
     for (int i = 0; i < 3; i++, s += 4, d += 4) {
         int x = (s[0] + s[2]) >> 1, dx = text_line_x(x, ((s[1] + s[3]) >> 1) - 6) - x;
         d[0] = (short)(s[0] + dx);
@@ -3287,6 +3475,9 @@ SMALL short *mist_holes(u8 *n)
         d[1] = (short)(s[1] + text_dy);
         d[3] = (short)(s[3] + text_dy);
     }
+#if ZOOM_K != 4096
+    zoom_mask = zm;
+#endif
     return (short *)GA(0x02129A0C);
 }
 
@@ -3463,6 +3654,8 @@ __attribute__((used)) const u32 borrowed_vram[] = {
     BORROW_TAG("OVBK"), (u32)OV_BACKUP, (u32)(OV_BACKUP + OV_WORDS),             /* bank A's parked contents */
     BORROW_TAG("OVSR"), (u32)OV_SRC, (u32)(OV_SRC + 32 * 16),                    /* overlay scratch tables */
     BORROW_TAG("OVCL"), (u32)OV_COL, (u32)(OV_COL + 256),
+    BORROW_TAG("TITT"), (u32)TITLE_LCDC, (u32)(TITLE_LCDC + 24 * 512),            /* the title's top half (ticket 51) */
+    BORROW_TAG("TITP"), (u32)TITLE_PAL_LCDC, (u32)(TITLE_PAL_LCDC + 256),
 #ifdef MAP_ART
     BORROW_TAG("MAPA"), (u32)MAP_ART_LCDC, (u32)(MAP_ART_LCDC + 4096),           /* map of Ivalice's edges (ticket 36) */
 #endif

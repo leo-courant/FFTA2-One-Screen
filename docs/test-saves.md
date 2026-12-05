@@ -209,10 +209,11 @@ including other presets; like the DeSmuME ones it must be remade when `BLOB_RESE
 | `states/m_battle1.ml1` | First battle, Shaelan's command menu open (Move highlighted) |
 | `states/m_story.ml1` | Opening story scene, a speech window with portrait |
 | `states/m_battle2.ml1` | Second battle (Muskmallow Field: law, privilege, sky backdrop), Alulis's command menu open |
+| `states/m_title.ml1` | The title, Load highlighted (booted with `saves/worldmap.sav`); `Up:1 x:2.5` gives the difficulty menu (ticket 51) |
 
 Making a base state: `scripts/melon_battle.sh ROM OUT.png save` replays the opening and saves
 slot 1 (`ROM.ml1`) when the battle HUD is up; `save:N` stops after N presses into the opening
-instead. Step on from there with `melon_state.py` and `SAVE=`. `scripts/melon_battle2.sh OUT.png save`
+instead. Step on from there with `melon_state.py` and `SAVE=`. `states/m_title.ml1`: `scripts/melon_boot_run.sh ROM saves/worldmap.sav OUT.png wait:4 save` inside headless gamescope (as `melon_state.py` starts it; check `pgrep -x melonDS` first), then copy `ROM.ml1`. `scripts/melon_battle2.sh OUT.png save`
 (about 5 min) does the same for the second battle from `saves/worldmap.sav`; copy `ROM.ml1` to
 `states/m_battle2.ml1`.
 

@@ -206,6 +206,9 @@ def main():
     blob, used, bss = build_blob({"VIEW_W": vw, "VIEW_H": vh, "NUDGE_X": nudge[0], "NUDGE_Y": nudge[1],
                        "SIDE_MARGIN": side, "V_MARGIN": vert, "HUD_TEX_SIZE": HUD_TEX_SIZE,
                        "TALL_W": tw, "TALL_H": th,
+                       # battle cards, speech bubbles and their portraits at 7/8 on the wide screen
+                       # (ticket 55; eighths only: other factors leave seams between portrait tiles)
+                       "ZOOM_K": 3584 if side or vert else 4096,
                        **({"GUARD": 1} if args.guard else {}), **({"MAP_ART": art} if art else {}),
                        **{k: int(v, 0) for k, v in (d.split("=") for d in args.define)}}, region)
     names = symbol_names()

@@ -233,6 +233,7 @@ class Guard:
     # ---- 3D commands -----------------------------------------------------------
     def gx_init(self):
         self.md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+        self.mdt = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)   # the mod's SMALL functions
         self.insn = {}
         self.uses = {}            # (tex, pltt, site) -> [[tmin, tmax] per primitive group]
         self.g_tex = self.g_pltt = 0
@@ -253,12 +254,13 @@ class Guard:
 
     def value_at_write(self, addr):
         r = self.mem.register_arm9
-        pc = (r.pc - 8) & 0xFFFFFFFF
-        ins = self.insn.get(pc)
+        thumb = (r.cpsr >> 5) & 1              # Thumb code (the mod's SMALL functions): pc is 4 ahead, not 8
+        pc = (r.pc - (4 if thumb else 8)) & 0xFFFFFFFF
+        ins = self.insn.get(pc | thumb)
         if ins is None:
             raw = bytes(self.m[pc:pc + 4])
-            d = list(self.md.disasm(raw, pc))
-            ins = self.insn[pc] = (d[0].mnemonic, d[0].op_str) if d else ("", "")
+            d = list((self.mdt if thumb else self.md).disasm(raw, pc))
+            ins = self.insn[pc | thumb] = (d[0].mnemonic, d[0].op_str) if d else ("", "")
         mn, ops = ins
         alias = {"sb": "r9", "sl": "r10", "fp": "r11", "ip": "r12"}
         reg = lambda n: getattr(r, alias.get(n, n)) & 0xFFFFFFFF

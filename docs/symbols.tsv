@@ -34,6 +34,8 @@ address	kind	name	note
 0x0208fac0	func	camera_xy	camera position query used by the backdrop bands
 0x020a0e74	func	vram_scene_setup	sets the VRAM areas per scene mode (r0); mode 2/3 = battle: texture heap 0x2E000 size 0x12000 and palette heap 0 size 0x800; modes 4-8,10 give a texture palette area 0x2E00-0x3FFF (ticket 07)
 0x020a0f68	site	battle_tex_heap_size	`mov r2, #0x12000` in vram_scene_setup (not patched: the mod shares the heap's top instead, ADR 0008)
+0x020a42d0	func	portrait_tile_draw	(image, tile, ?, 0) draws one tile of a portrait as a quad: tile x,y at +8/+0xA, quad w,h at +0xC/+0xE, texture u,v at +0x10/+0x12 and its size at +0x14/+0x16 (so the quad can be drawn at another size than its art)
+0x020a49d4	func	portrait_draw	(image, x, y, ...) draws a portrait (the battle's unit panel, a speech bubble's speaker) tile by tile from its origin, the bottom corner on the panel's side (bottom right when mirrored, image flags +0xC bit 15)
 0x020b0828	site	layout_hflip_u_near	in layout_piece_draw: a horizontally mirrored piece's u range runs from its far end - 1/2 texel to its near end - 1/2 (sub #0x800, here and 0x020b0840); the near end is patched to no shift (sub #0), or upscaled emulators show the column beyond the art (ticket 45)
 0x020b0840	site	layout_hflip_u_near2	second vertex pair of the same (ticket 45)
 0x020b0864	site	layout_vflip_v_near	the same for a vertically mirrored piece's v range (ticket 45)

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05).
 
-**Status:** built (2026-12-05), waiting for the user's look. Preview: http://localhost:8765/t46/ (`preview/t46/`)
+**Status:** built (2026-12-05), on the Deck (HEAD a3db64d, sha1 92fd3a3a; save backed up as `.sav.bak-t46`), waiting for the user's look. Preview: http://localhost:8765/t46/ (`preview/t46/`)
 
 - [x] The tab bar runs edge to edge on Deck and 16:9; 4:3 unchanged (identical to the pixel)
 - [x] Other menus with the same bar checked (pub lists, clan menu lists)
@@ -33,3 +33,5 @@ The other differences are units' walk frames in battle captures (abilities, priv
 **Checks:** `test_modpatch.py` all passed. Not checked in melonDS: from `states/m_shopmenu.ml1` the rig's A presses did not arrive (twice; ticket 33 opened menus from that state with the same keys), probably because the rig's `xdotool keydown` goes to the window that has focus and another window had it. The solo.py captures are exact pictures of the mod's screen, so the bars are shown as they will draw.
 
 **Not sent to the Deck:** it could not be reached over SSH (2026-12-05, about 19:00; asleep or off). The Deck build of this commit is `build/t46/fix-deck.nds` (sha1 92fd3a3a); it also holds tickets 47, 49 and 50 as committed. Send it as in `docs/playtesting.md` (in-game save, melonDS closed, back up the `.sav`).
+
+**Sent to the Deck** (2026-12-05, later): rebuilt from a clean worktree of a3db64d (identical to `build/t46/fix-deck.nds`, sha1 92fd3a3a), replacing a415ad44 (fe8fbfb). melonDS was closed; the save (last written 18:20) backed up as `.sav.bak-t46`.
