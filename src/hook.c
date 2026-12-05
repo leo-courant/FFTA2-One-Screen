@@ -414,7 +414,7 @@ static u8 jobs_panel;
      the item list (word 1): card with the change column under the category bar,
        the list slid EQ_SHIFT right, the rows two to a line under it, in the
        place of the description box, which is put away.
-   Item Info (L/R) keeps its own panel beside it.  Widescreen only.
+   Item Info (L/R) keeps the card alone (item_side).  Widescreen only.
    The shop's Fitting Room raises the same word; its item list is wider (ticket 54,
    eq_fit). */
 #define EQUIP_STEP  (*(volatile u32 *)GA(0x021326D4))
@@ -425,11 +425,24 @@ static u8 jobs_panel;
    sheet seen, early and late, any unit; in no other menu); Set Abilities, which also
    has it, by its ability sheet (RES_LOADED(25)).  Not in battle, whose unit menu and
    Status show the same sheet. */
-#define UNIT_SHEET  ((((const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B + 2) >> 8) & 31) * 0x800))[32] & 0x3FF) == 0x14A)
+#define SHEET_TILE  (((const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B + 2) >> 8) & 31) * 0x800))[32] & 0x3FF)
+#define UNIT_SHEET  (SHEET_TILE == 0x14A)
+/* Item Info's second page (L): the jobs that can wear the item, a table as wide as
+   the info screen; the same place is blank (tile 0x3FF) in it, shop and equipment */
+#define JOBS_PAGE   (SHEET_TILE == 0x3FF)
 #define EQ_HELP_SHIFT 41
 #define EQ_SHIFT    59
 static u8 eq_panel;                       /* 2: the unit's pieces, 1: the item list, 3: the party list or unit menu, else 0 */
 static void *eq_away[2];                  /* the description box, the portrait: put away */
+/* Beside the game's Item Info panel, which fills the right half (ticket 53):
+     1  the shop's lists: the info screen's stat block of the item;
+     2  Change Equipment's item list: the card stays where it was (the rows go: the
+        panel shows what the item teaches).
+   Neither while L has flipped the info screen to the jobs that can wear the item
+   (JOBS_PAGE): there is no room for that table here (SELECT shows it whole).
+   Nowhere else: Set Abilities loads the item sheet alone too, with the unit sheet
+   up, when the highlighted line of a set list has no abilities to show. */
+static u8 item_side;
 static u8 eq_fit;                         /* the item list is the Fitting Room's (see layout_obj_begin) */
 static u8 ov_solid;                       /* overlay quads drawn opaque */
 static u32 shade_frame;                   /* last frame a shading window was drawn */
@@ -969,7 +982,7 @@ static SMALL void eq_draw(void)
 {
     extern int edge_px, edge_py;
     const u16 *m3 = (const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B + 4) >> 8) & 31) * 0x800);
-    int item = eq_panel == 1, n = 0;
+    int item = eq_panel < 2, n = 0;         /* 0: beside Item Info, the item list's card alone */
     if (shade_frame + 3 > frame_no)         /* a message is up, on the shaded picture: drawn every other frame */
         return;
 #if VIEW_H >= 228
@@ -982,7 +995,7 @@ static SMALL void eq_draw(void)
         ov_quad(0, edge_py, 0, 0, 96, 190);
 #endif
     hold_layer = ov_solid = 1;              /* the rows opaque, the card see-through (the user's choice) */
-    for (int k = 0; k < 3 && eq_panel < 3; k++) {
+    for (int k = 0; k < 3 && (unsigned)(eq_panel - 1) < 2; k++) {
         if (!(m3[(11 + 4 * k) * 32 + 19] & 0x3FF))        /* the row's ability name */
             continue;
         int x = item ? edge_px + 73 + 118 * (n & 1) : 100;
@@ -1016,17 +1029,10 @@ static SMALL void ov_draw(void)
         if (bazaar_head)
             ov_quad(x + 8, y, 8, 153, 256, 185);       /* down to the view's bottom edge */
         hold_layer = 0;
-    } else if (eq_panel) {
+    } else if (eq_panel || item_side == 2) {
         eq_draw();
     } else {
-        /* beside the game's Item Info panel, which fills the right half: only
-           the stats part of the info screen.  With a unit sheet up (equipment)
-           that is its left column, otherwise (shop) the item's stat block. */
-        const u16 *name = (const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B) >> 8) & 31) * 0x800) + 32 + 8;
-        if (name[0] | name[1] | name[2])
-            ov_quad(8, (screen_h - 192) / 2, 0, 0, 128, 192);
-        else
-            ov_quad(20, 40, 144, 64, 256, 192);
+        ov_quad(20, 40, 144, 64, 256, 192); /* item_side 1 */
     }
     hud_end();
 }
@@ -1687,9 +1693,12 @@ SMALL void frame_hook(u16 *keys)
     /* the panels beside the Jobs list and beside Item Info need the side areas' room:
        widescreen only (on the plain 4:3 view they would cover the game's own panels) */
     jobs_panel = menu && wide_x != 4096 && JOBS_LIST;
-    eq_panel = 0;
-    if (menu && wide_x != 4096 && !ITEM_PANEL) {
-        if (EQUIP_STEP - 1 < 2)
+    eq_panel = item_side = 0;
+    if (menu && wide_x != 4096) {
+        if (ITEM_PANEL) {
+            if (!in_battle)
+                item_side = UNIT_SHEET ? 2 * (EQUIP_STEP - 1 < 2) : !EQUIP_STEP && !JOBS_PAGE;
+        } else if (EQUIP_STEP - 1 < 2)
             eq_panel = (u8)EQUIP_STEP;
         else if (!EQUIP_STEP && !in_battle && !RES_LOADED(25) && UNIT_SHEET)
             eq_panel = 3;                   /* the party list, the unit menu, Sort Units */
@@ -1715,7 +1724,7 @@ SMALL void frame_hook(u16 *keys)
 #endif
     if (ov_on && !ov_parked && !tex_free(ov_tex, ov_tex + OV_WORDS * 4))
         ov_set(0);                          /* the game has claimed the heap window: let go at once */
-    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || eq_panel ||(bazaar_rows && BZ_DEBUG < 2) || (ITEM_PANEL && !in_battle && wide_x != 4096))));
+    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || eq_panel || item_side || (bazaar_rows && BZ_DEBUG < 2))));
     if (auction)
         ov_manual = 0;
     hud_hidden = ov_manual && ov_ready;

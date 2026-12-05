@@ -38,8 +38,12 @@ walk s_battle2 "w10,p0212D7F6=810,$D,$D,A,w40$(rep 65 A,w100),squestreport,A,w10
 walk s_battle2 "w10,B,w40,B,w40,B,w40,UP,w15,Y,w90,$D,A,w120,$D,w40,A,w120,sabil_items_list,RIGHT,w40,DOWN,w40,sabil_items_list2" &
 walk s_battle2 "w10,B,w40,B,w40,B,w40,B,w40,LEFT,w30,Y,w90,$D,A,w120,sabil_mage,A,w120,sabil_mage_list" &
 # the game's Item Info panel (R), with the stats the mod adds beside it
-walk s_shop "w10,R12,w60,sbuy_info" &
+walk s_shop "w10,R12,w60,sbuy_info,L12,w60,sbuy_info_jobs" &
 walk s_equip "A,w90,R12,w60,sequip_info" &
+# ticket 53: Item Info for a unit with a short name, its second page (L: the jobs that can
+# wear the item, nothing added), and a Set Abilities list with its first line (no abilities to show) highlighted
+walk s_party "A,w90,A,w90,R12,w60,DOWN,w40,A,w90,R12,w60,sequip_info2,L12,w90,sequip_info_jobs" &
+walk s_party "A,w90,DOWN,w15,A,w120$(rep 8 A,w60),DOWN8,w40$(rep 4 A,w90),w90,ssetabil_clear" &
 # end of the tutorial battle (state kept by to_saves.sh)
 [ -f $ST/s_results.dst ] && walk s_results "$(rep 5 A,w90),sresults,A,w90,A,w90,slawbonus" &
 wait
