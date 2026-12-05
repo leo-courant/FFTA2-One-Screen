@@ -34,6 +34,10 @@ address	kind	name	note
 0x0208fac0	func	camera_xy	camera position query used by the backdrop bands
 0x020a0e74	func	vram_scene_setup	sets the VRAM areas per scene mode (r0); mode 2/3 = battle: texture heap 0x2E000 size 0x12000 and palette heap 0 size 0x800; modes 4-8,10 give a texture palette area 0x2E00-0x3FFF (ticket 07)
 0x020a0f68	site	battle_tex_heap_size	`mov r2, #0x12000` in vram_scene_setup (not patched: the mod shares the heap's top instead, ADR 0008)
+0x020b0828	site	layout_hflip_u_near	in layout_piece_draw: a horizontally mirrored piece's u range runs from its far end - 1/2 texel to its near end - 1/2 (sub #0x800, here and 0x020b0840); the near end is patched to no shift (sub #0), or upscaled emulators show the column beyond the art (ticket 45)
+0x020b0840	site	layout_hflip_u_near2	second vertex pair of the same (ticket 45)
+0x020b0864	site	layout_vflip_v_near	the same for a vertically mirrored piece's v range (ticket 45)
+0x020b0874	site	layout_vflip_v_near2	second vertex pair of the same (ticket 45)
 0x020b095c	site	layout_piece_stub	per-piece hook inside the layout object draw
 0x020b0734	func	layout_piece_draw	draws one layout piece as a textured quad; scratch quad in r8 (texcoords 20.12 at words 0/1,3/4,6/7,9/10, positions as shorts at +8/+0x14/+0x20/+0x2C)
 0x020b0b4c	site	still_stub	END_VTXS of a layout piece's quad; still_edges adds the mirrored edges of a full-screen still picture (ticket 12)

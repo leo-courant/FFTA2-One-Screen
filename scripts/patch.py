@@ -300,6 +300,14 @@ def main():
     put(g(0x020B1460), asm("cmplt r2, #%d" % (192 + 2 * vert), 0), asm("cmplt r2, #0xc0", 0))
     put(g(0x020B1474), asm("cmngt r0, #%d" % (2 * vert) if vert else "cmpgt r0, #0", 0), asm("cmpgt r0, #0", 0))
 
+    # a mirrored layout piece's texture range: the game shifts both ends half a texel back, so
+    # an emulator drawing at a higher resolution samples the column beyond the piece's art
+    # along the edge where the range ends (the line beside the judge on Law Bonus, ticket 45).
+    # That end is no longer shifted; the other keeps the game's half texel, which stays inside
+    # the art.  At the DS's resolution a piece drawn at its art's size shows the same texels.
+    for a, rn in ((0x020B0828, "r1"), (0x020B0840, "r1"), (0x020B0864, "r1"), (0x020B0874, "r0")):
+        put(g(a), asm("sub r0, %s, #0" % rn, 0), asm("sub r0, %s, #0x800" % rn, 0))
+
     # --- 3D banner: draw just before the game swaps buffers ----------------
     put(g(0x0201E274), asm("bl 0x%x" % (BLOB_ADDR + 40), g(0x0201E274)), asm("bl 0x%x" % g(0x01FFB51C), g(0x0201E274)))
 

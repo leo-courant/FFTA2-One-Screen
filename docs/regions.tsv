@@ -32,6 +32,10 @@ us	eu	jp	name
 0x0208CE08	0x0208CE10	-	map_stub
 0x0208F97C	0x0208F984	-	queue_stub
 0x0208FAC0	0x0208FAC8	-	camera_xy
+0x020B0828	0x020B0830	-	layout_hflip_u_near
+0x020B0840	0x020B0848	-	layout_hflip_u_near2
+0x020B0864	0x020B086C	-	layout_vflip_v_near
+0x020B0874	0x020B087C	-	layout_vflip_v_near2
 0x020B095C	0x020B0964	-	layout_piece_stub
 0x020B0B4C	0x020B0B54	-	still_stub
 0x020B145C	0x020B1464	-	layout_clip_checks
