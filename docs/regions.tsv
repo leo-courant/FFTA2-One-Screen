@@ -18,6 +18,7 @@ us	eu	jp	name
 0x0204CDB0	0x0204CDB8	-	text_nodes_lit
 0x0204CF84	0x0204CF8C	-	label_shadow_1
 0x0204D19C	0x0204D1A4	-	label_shadow_2
+0x0204D4A4	0x0204D4AC	-	label_y_site
 0x0204F944	0x0204F94C	-	window_draw_speech
 0x0204FFFC	0x02050004	-	window_draw_other
 0x020525E8	0x020525F0	-	window_draw

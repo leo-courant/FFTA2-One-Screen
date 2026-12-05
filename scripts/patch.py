@@ -225,6 +225,9 @@ def main():
     if side or vert:
         for a in (g(0x0204CF84), g(0x0204D19C)):
             put(a, asm("bl 0x%x" % (BLOB_ADDR + 84), a), asm("cmp r0, #1", 0))
+        # a label on a frame piece pushed to the top edge goes with it (ticket 52)
+        a = g(0x0204D4A4)
+        put(a, asm("bl 0x%x" % (BLOB_ADDR + 92), a), asm("ldrsh r1, [r9, #6]", 0))
     # --- heap starts after the blob and its variables ----------------------
     put(ARENA_LO_LITERAL, struct.pack("<I", BLOB_ADDR + BLOB_RESERVE + BSS_ROOM),
         struct.pack("<I", BLOB_ADDR))

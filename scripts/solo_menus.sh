@@ -22,7 +22,7 @@ else walk() { $P scripts/solo.py "$ST/$1.dst" "$2" $O > /dev/null; }; fi
 walk s_worldmap "w10,sworldmap,SELECT,w90,sworldmap_ov,SELECT,w40,X,w60,smain,$D,$D,A,w120,ssystem,$D,$D,A,w120,sconfig,B,w90,UP,w15,UP,w15,A,w120,ssave,B,w120,B,w90,UP,w15,A,w240,sclan,A,w120,squests,B,w90,$D,A,w120,sreport,B,w120,$D,$D,$D,A,w120,sloot,B,w90,$D,A,w120,spriv,B,w90,$D,A,w120,slaws" &
 walk s_party "w10,sparty,SELECT,w90,sparty_ov,SELECT,w40,A,w90,sunitmenu,A,w90,sequip,A,w90,sequip_list,B,w90,B,w90,$D,$D,A,w120,sjobs,DOWN,w30,sjobs2,DOWN,w40,sjobs3,SELECT,w90,sjobs_ov,SELECT,w40,B,w90,B,w90,X,w120,A,w60,sitemlist" &
 walk s_worldmap "A,w60,stown,A,w150,w150,A,w120,spub,A,w120,scurrent,A,w120,squestdetail,B,w90,B,w90,$D,A,w120,srumors" &
-walk s_worldmap "A,w60,DOWN,w20,A,w150,A,w90,A,w90,A,w90,A,w90,sshopmenu,A,w120,sbuy,SELECT,w90,sbuy_ov,SELECT,w40,B,w90,$D,A,w150,ssell,B,w90,$D,A,w300,A,w150,sfitting" &
+walk s_worldmap "A,w60,DOWN,w20,A,w150,A,w90,A,w90,A,w90,A,w90,sshopmenu,A,w120,sbuy,SELECT,w90,sbuy_ov,SELECT,w40,B,w90,$D,A,w150,ssell,B,w90,$D,A,w300,A,w150,sfitting,A,w150,A,w150,sfitting_list" &
 # the road into the second battle: quest node, 76 presses through the scene (law
 # announcement before press 39, unit placement before 60), then the privilege list.
 # lawintro: the judge in the circle fades out and back every 31 frames, as in the

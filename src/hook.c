@@ -414,7 +414,9 @@ static u8 jobs_panel;
      the item list (word 1): card with the change column under the category bar,
        the list slid EQ_SHIFT right, the rows two to a line under it, in the
        place of the description box, which is put away.
-   Item Info (L/R) keeps its own panel beside it.  Widescreen only. */
+   Item Info (L/R) keeps its own panel beside it.  Widescreen only.
+   The shop's Fitting Room raises the same word; its item list is wider (ticket 54,
+   eq_fit). */
 #define EQUIP_STEP  (*(volatile u32 *)GA(0x021326D4))
 /* the party list and the unit menu (and Sort Units) have the word at 0 and the unit
    sheet on the info screen: the card alone stands at the left there too, the
@@ -428,6 +430,7 @@ static u8 jobs_panel;
 #define EQ_SHIFT    59
 static u8 eq_panel;                       /* 2: the unit's pieces, 1: the item list, 3: the party list or unit menu, else 0 */
 static void *eq_away[2];                  /* the description box, the portrait: put away */
+static u8 eq_fit;                         /* the item list is the Fitting Room's (see layout_obj_begin) */
 static u8 ov_solid;                       /* overlay quads drawn opaque */
 static u32 shade_frame;                   /* last frame a shading window was drawn */
 
@@ -490,7 +493,7 @@ static void ov_safe(int lines)
     }
 }
 
-static const u8 *ov_row(int r)
+static SMALL const u8 *ov_row(int r)
 {
     u8 *map = OV_REMAP + r * 16;
     if (ov_rows_ok & (1u << r))
@@ -802,7 +805,7 @@ static SMALL void ov_set(int on)
     ov_ready = 0;
 }
 
-static void ov_step(void)
+static SMALL void ov_step(void)
 {
     ov_rows_ok = 0;
     /* an auction keeps the list up for minutes and changes it seldom: half the pace */
@@ -984,6 +987,8 @@ static SMALL void eq_draw(void)
             continue;
         int x = item ? edge_px + 73 + 118 * (n & 1) : 100;
         int y = item ? edge_py + 116 + 36 * (n >> 1) : 2 + 32 * n;
+        if (item && eq_fit)                 /* under the Total bar, which sits under the list there */
+            y = 2 * edge_py + 122 + 34 * (n >> 1);
         ov_quad(x, y, 136, 88 + 32 * k, 250, 120 + 32 * k);
         n++;
     }
@@ -1886,7 +1891,7 @@ static int glow_x, glow_y, glow_sx, glow_sy, glow_w;
 static u32 glow_frame;
 void *glow_obj;
 
-__attribute__((used)) void glow_affine(int pa, int pb, int pc, int pd, int cx, int cy, int x1, int y1)
+__attribute__((used)) SMALL void glow_affine(int pa, int pb, int pc, int pd, int cx, int cy, int x1, int y1)
 {
     if (!DUAL_VIEW) {
         ((void (*)(int, int, int, int, int, int, int, int))GA(0x02083834))(pa, pb, pc, pd, cx, cy, x1, y1);
@@ -2119,7 +2124,7 @@ __attribute__((naked, used)) void backdrop_camera(void)
  * routine (0x020D60C0). */
 extern int edge_px, edge_py;
 
-void layer_draw(char *obj)
+SMALL void layer_draw(char *obj)
 {
     void (*draw)(char *) = (void (*)(char *))GA(0x020D4BE0);
     draw(obj);
@@ -2654,6 +2659,9 @@ static struct layout_slot *layout_cur;
 static u32 name_frame;         /* the frame the name entry's panel was last drawn in */
 int layout_dy;
 int text_dy;
+/* how far down the pieces of the frame being drawn were pushed to the top edge
+   (layout_piece): a label drawn on them goes up too (label_y, ticket 52) */
+static short frame_up;
 
 /* windows and moved panels drawn this frame and last: the rectangle as the game
    placed it, and how far the mod moved it (0 for a full-width window, which
@@ -2828,6 +2836,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     e->base = (short)(x - *(short *)((char *)obj + 0x6C) + parent[9] - in_dx);
     e->base_y = (short)(y - *(short *)((char *)obj + 0x6E) + parent[10] - in_dy);
     layout_cur = e;
+    frame_up = 0;
 
     int shift = 0, dy = 0;
     int bare = e->min > e->max;         /* no pieces of its own: a text label, or not seen yet */
@@ -2839,10 +2848,11 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         cur_highlight = !bare && e->box[2] - e->box[0] >= 96 && e->box[2] - e->box[0] <= 128;
     const struct rect *w = 0;
     /* the Jobs list reaches from left of centre to the right edge; Change Equipment's
-       item list (16..241) from near the left edge to near the right one */
+       item list (16..241) from near the left edge to near the right one, and the
+       Fitting Room's (3..256, with the price columns) from edge to edge */
     int jobs_list = !depth && !bare &&
         ((jobs_panel && e->box[0] >= 32 && e->box[0] < 128 && e->box[2] >= 250) ||
-         (eq_panel == 1 && e->box[0] >= 8 && e->box[0] < 32 && e->box[1] < 40 && e->box[3] > 96 && e->box[3] < 140));
+         (eq_panel == 1 && e->box[0] >= 0 && e->box[0] < 32 && e->box[1] < 40 && e->box[3] > 96 && e->box[3] < 140));
     /* a panel as wide as the 4:3 picture whose right end lies well outside it:
        the ability list of View Abilities */
     int abil_list = !depth && !bare && edge_shift() && e->box[0] >= -16 && e->box[0] <= 2 &&
@@ -2916,8 +2926,14 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
             if (bar_frame + 2 > frame_no && dy < bar_bottom)
                 dy = bar_bottom;
         }
-        if (jobs_list)
+        if (jobs_list) {
             shift = jobs_panel ? JOBS_SHIFT : EQ_SHIFT;
+            /* the Fitting Room's list is wider than the room beside the card on the
+               Deck view: as far as the view's right edge, its left rim under the card */
+            eq_fit = e->box[0] < 8;
+            if (eq_fit && shift > edge_shift())
+                shift = edge_shift();
+        }
         else if (abil_list)
             /* its pieces stop at different places past the old edge (the last
                33 px out): right until they are all off the wide picture, and
@@ -2952,7 +2968,8 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
             dy = d;
     }
     if (eq_panel && !depth && eq_put_away(obj, e->box, bare))
-        dy = 120;                           /* below the view */
+        dy = 200;                           /* below the view, a tall portrait's ears too (they
+                                               start 80 above the portrait's own pieces) */
     /* record it, also when it only followed its own rectangle from last frame (the
        world map's globe): otherwise it is listed every other frame, and what sits on it
        (the place name, the weather icon) would flicker between two places */
@@ -3300,9 +3317,11 @@ SMALL int layout_piece(short *piece, short *scratch, int obj_y)
         }
     }
     if (wide_y != 4096) {
-        if (ay + h <= 96)
+        if (ay + h <= 96) {
             piece_y = y - edge_py;
-        else if (ay >= 96)
+            if (ay + h > frame_up)
+                frame_up = (short)(ay + h);
+        } else if (ay >= 96)
             piece_y = y + edge_py;
         else {
             piece_y = y - edge_py;
@@ -3563,6 +3582,30 @@ __attribute__((naked, used)) void label_stub(void)        /* at 0x0204CF84 and 0
             "pop {r1, r2, r3, r12, pc}\n");
 }
 
+/* ---- a label on a frame's top bar (ticket 52) --------------------------------
+ * A label is drawn with its object's matrix, so it follows an object the mod moves.
+ * A screen-sized frame is not moved: its pieces are, one by one, to the screen edges
+ * (layout_piece), and a label on a piece that went to the top edge stayed behind
+ * (the load and save screens' prompt, under its red bar).  The label's y, as the
+ * game reads it for the draw; the label holds x and y as shorts at +4 and +6. */
+static SMALL __attribute__((used)) int label_y(const short *label)
+{
+    int y = label[3];
+    if (layout_cur && y + 6 + layout_cur->base_y < frame_up)
+        y -= edge_py;
+    return y;
+}
+
+__attribute__((naked, used)) void label_y_stub(void)      /* at 0x0204D4A4 */
+{
+    /* replaces "ldrsh r1, [r9, #6]"; r0, r2 and r3 are loaded after it */
+    __asm__("push {r12, lr}\n"
+            "mov r0, r9\n"
+            "bl label_y\n"
+            "mov r1, r0\n"
+            "pop {r12, pc}\n");
+}
+
 __attribute__((naked, used)) void text_line_stub(void)    /* at 0x0204B514 */
 {
     __asm__("ldrsh r2, [r11, #0xa]\n"  /* replaced instruction */
@@ -3636,7 +3679,8 @@ __attribute__((naked, section(".entry"), used)) void entry_table(void)
             "b glow_blend_stub\n"   /* +76 */
             "b glow_layers_stub\n"  /* +80 */
             "b label_stub\n"       /* +84 */
-            "b mist_holes\n");     /* +88 */
+            "b mist_holes\n"      /* +88 */
+            "b label_y_stub\n");  /* +92 */
 }
 
 __attribute__((naked, used)) void hook_entry(void)

@@ -16,6 +16,7 @@ address	kind	name	note
 0x01ff8628	func	sprite_list_send	itcm; sends prebuilt sprite command lists (units, weather icon), positions baked in
 0x01ffcf3c	data	sprite_queue_ptr	pointer to the sprite queue filled by sprite_queue_add
 0x0204b514	site	text_line_stub	text line placement hook
+0x0204d4a4	site	label_y_site	`ldrsh r1, [r9, #6]`, a label's y read for its draw (the label: x, y shorts at +4, +6; text at +0xC); label_y_stub moves a label on a frame piece pushed to the top edge (ticket 52)
 0x0204d4b4	site	text_draw_site	text drawn relative to its object's matrix (follows moved panels by itself)
 0x0204f944	func	window_draw_speech	speech / dialogue window
 0x0204fffc	func	window_draw_other	third window kind
