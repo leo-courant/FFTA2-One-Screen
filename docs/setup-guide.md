@@ -123,6 +123,16 @@ Tested with melonDS 1.1. These are the settings that matter:
 | View | Screen filtering | off |
 | Config → Emu settings | Boot game directly | on (skips the DS menu, optional) |
 
+**Showing only the game's screen, step by step.** Load the modded game first, so you see each
+change as you make it:
+
+1. **View → Screen sizing → Bottom only.** The top screen goes away. The bottom one is the
+   right one to keep: the mod puts the whole game there.
+2. **View → Aspect ratio → Bottom → Window.** The bottom screen stretches to fill the window,
+   with no black bars at the sides.
+3. **View → Force integer scaling:** unchecked.
+4. **View → Screen filtering:** unchecked.
+
 Start melonDS in fullscreen (`-f` on the command line, or the "Toggle fullscreen" hotkey
 on the General hotkeys tab of Config → Input and hotkeys). Otherwise the window's menu bar takes a strip of the screen
 and the picture no longer fits exactly.
@@ -132,7 +142,7 @@ and the picture no longer fits exactly.
 1. In Desktop Mode, open **Discover**, search for **melonDS** and install it.
 2. Copy your patched ROM to the Deck, for example to `~/Emulation/roms/nds/`.
 3. Start melonDS from the application menu and enter the settings above. Use 8x and the
-   `deck` patch.
+   `deck` patch. melonDS keeps them, so Game Mode uses them too.
 4. Map the buttons under **Config → Input and hotkeys → Joystick mappings**. Click a DS
    button there, then press the Deck button you want for it. Suggested:
 
