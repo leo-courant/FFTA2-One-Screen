@@ -24,6 +24,7 @@ if "--save" in args:
 rom, out, script = args[0], args[1], args[2]
 os.makedirs(out, exist_ok=True)
 
+import emu as _emu; _emu.emu_slot()     # shared emulator limit (EMU_SLOTS)
 emu = DeSmuME()
 emu.open(rom)
 emu.volume_set(0)

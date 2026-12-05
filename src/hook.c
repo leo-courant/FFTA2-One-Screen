@@ -404,6 +404,33 @@ static u8 OV_BUF[8 * OV_STRIDE] __attribute__((aligned(4)));   /* one band: 8 ro
 #define JOBS_LIST   (*(volatile u32 *)GA(0x021326D4) == 3)
 static u8 jobs_panel;
 
+/* Change Equipment (ticket 50): the unit's stats and what each piece teaches, with
+   the progress, are only on the info screen.  While the equipment is browsed the
+   info screen's left column (the card: name, job, level, HP/MP, stats) stands at
+   the left, in the portrait's place, and the abilities panel's filled rows (one
+   per job, 32 px each) beside it:
+     the unit's pieces (word 2): card from the top, rows above the units; the
+       portrait is put away;
+     the item list (word 1): card with the change column under the category bar,
+       the list slid EQ_SHIFT right, the rows two to a line under it, in the
+       place of the description box, which is put away.
+   Item Info (L/R) keeps its own panel beside it.  Widescreen only. */
+#define EQUIP_STEP  (*(volatile u32 *)GA(0x021326D4))
+/* the party list and the unit menu (and Sort Units) have the word at 0 and the unit
+   sheet on the info screen: the card alone stands at the left there too, the
+   portrait put away, and the unit menu's help box slides EQ_HELP_SHIFT right.  The
+   sheet is told by its frame on layer 2 (tile 0x14A at row 1, column 0: in every unit
+   sheet seen, early and late, any unit; in no other menu); Set Abilities, which also
+   has it, by its ability sheet (RES_LOADED(25)).  Not in battle, whose unit menu and
+   Status show the same sheet. */
+#define UNIT_SHEET  ((((const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B + 2) >> 8) & 31) * 0x800))[32] & 0x3FF) == 0x14A)
+#define EQ_HELP_SHIFT 41
+#define EQ_SHIFT    59
+static u8 eq_panel;                       /* 2: the unit's pieces, 1: the item list, 3: the party list or unit menu, else 0 */
+static void *eq_away[2];                  /* the description box, the portrait: put away */
+static u8 ov_solid;                       /* overlay quads drawn opaque */
+static u32 shade_frame;                   /* last frame a shading window was drawn */
+
 /* Bazaar (ticket 33): the loot kinds a recipe takes, the loot sent for each, the
    grades that allows and the item it makes are only on the info screen, in its
    loot rows (one per kind, 32 px apart from y 22) and the recipe header (y 150).
@@ -833,7 +860,7 @@ static void ov_texture(void)
 {
     GX(G_TEXIMAGE) = (ov_tex >> 3) | (5u << 20) | (5u << 23) | (4u << 26) | (1u << 29);
     GX(G_PLTT_BASE) = OV_PAL >> 4;
-    GX(G_POLY_ATTR) = 0x3E0000C0 | ((u32)(auction || bazaar_rows ? 31 : OV_ALPHA) << 16);
+    GX(G_POLY_ATTR) = 0x3E0000C0 | ((u32)(auction || bazaar_rows || ov_solid ? 31 : OV_ALPHA) << 16);
     GX(G_COLOR) = 0x7FFF;
 }
 
@@ -934,6 +961,35 @@ static SMALL void bz_arc(int x, int y, int k)
     }
 }
 
+/* Change Equipment's card and ability rows (see EQUIP_STEP); one layer: none overlap */
+static SMALL void eq_draw(void)
+{
+    extern int edge_px, edge_py;
+    const u16 *m3 = (const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B + 4) >> 8) & 31) * 0x800);
+    int item = eq_panel == 1, n = 0;
+    if (shade_frame + 3 > frame_no)         /* a message is up, on the shaded picture: drawn every other frame */
+        return;
+#if VIEW_H >= 228
+    ov_quad(0, edge_py + 4 * item, 0, 0, item ? 124 : 96, item ? 188 : 190);
+#else   /* 16:9: 182 rows between the category bar and the hints; the item list's card
+           without its blank top rows needs 185 */
+    if (item)
+        ov_quad(0, 19, 0, 3, 124, 188);    /* one row onto the bar's rim, two onto the hint's top */
+    else
+        ov_quad(0, edge_py, 0, 0, 96, 190);
+#endif
+    hold_layer = ov_solid = 1;              /* the rows opaque, the card see-through (the user's choice) */
+    for (int k = 0; k < 3 && eq_panel < 3; k++) {
+        if (!(m3[(11 + 4 * k) * 32 + 19] & 0x3FF))        /* the row's ability name */
+            continue;
+        int x = item ? edge_px + 73 + 118 * (n & 1) : 100;
+        int y = item ? edge_py + 116 + 36 * (n >> 1) : 2 + 32 * n;
+        ov_quad(x, y, 136, 88 + 32 * k, 250, 120 + 32 * k);
+        n++;
+    }
+    hold_layer = ov_solid = 0;
+}
+
 static SMALL void ov_draw(void)
 {
     hud_begin(-4080);                       /* in front of the game's own panels */
@@ -955,6 +1011,8 @@ static SMALL void ov_draw(void)
         if (bazaar_head)
             ov_quad(x + 8, y, 8, 153, 256, 185);       /* down to the view's bottom edge */
         hold_layer = 0;
+    } else if (eq_panel) {
+        eq_draw();
     } else {
         /* beside the game's Item Info panel, which fills the right half: only
            the stats part of the info screen.  With a unit sheet up (equipment)
@@ -1622,6 +1680,17 @@ SMALL void frame_hook(u16 *keys)
     /* the panels beside the Jobs list and beside Item Info need the side areas' room:
        widescreen only (on the plain 4:3 view they would cover the game's own panels) */
     jobs_panel = menu && wide_x != 4096 && JOBS_LIST;
+    eq_panel = 0;
+    if (menu && wide_x != 4096 && !ITEM_PANEL) {
+        if (EQUIP_STEP - 1 < 2)
+            eq_panel = (u8)EQUIP_STEP;
+        else if (!EQUIP_STEP && !in_battle && !RES_LOADED(25) && UNIT_SHEET)
+            eq_panel = 3;                   /* the party list, the unit menu, Sort Units */
+    }
+    if (eq_panel != 1)                      /* each step's, forgotten when it is left */
+        eq_away[0] = 0;
+    if (eq_panel < 2)
+        eq_away[1] = 0;
     if (!bazaar_rows)
         bz_desc = 0;
     bazaar_rows = 0;
@@ -1639,7 +1708,7 @@ SMALL void frame_hook(u16 *keys)
 #endif
     if (ov_on && !ov_parked && !tex_free(ov_tex, ov_tex + OV_WORDS * 4))
         ov_set(0);                          /* the game has claimed the heap window: let go at once */
-    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || (bazaar_rows && BZ_DEBUG < 2) || (ITEM_PANEL && !in_battle && wide_x != 4096))));
+    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || eq_panel ||(bazaar_rows && BZ_DEBUG < 2) || (ITEM_PANEL && !in_battle && wide_x != 4096))));
     if (auction)
         ov_manual = 0;
     hud_hidden = ov_manual && ov_ready;
@@ -2609,6 +2678,17 @@ static u8 abil_tree, cur_depth, cur_highlight, bz_holder;
    on all four sides (last frame's box): a board the game scrolls, such as the map
    of Ivalice.  Its pieces beyond the picture are real picture, not parked. */
 static u8 tree_big;
+/* The Quest Report on a region's map (ticket 47): a panel along the bottom from the
+   left edge of the picture to just short of the right one (-1..252 x 99..190), the
+   map frame's gold showing beyond its right end.  The portrait is cut off by the
+   screen's left edge.  The panel slides to the real left edge (the portrait, the
+   title and the text, drawn by other routines, follow it as things inside it do),
+   its right end and the wing emblem go to the real right edge, and the three
+   background strips between, each one texel column stretched, run on between them.
+   Known by its size, not its place: it slides in from the left, and the wide panel
+   slides in with it.  The bottom half's height too: the clan menu's Quest Report has a
+   window as wide (-1..253) but lower (from y 120), with borders at both ends. */
+static u8 report_panel;
 
 /* The bazaar (ticket 33): its rows go under the list (ov_draw), so the list and what
    pops up over it move up to the tab bar and the description box goes away, below
@@ -2632,7 +2712,27 @@ static SMALL __attribute__((noinline)) int bz_place(void *obj, const short *box,
     return bare || box[1] >= 104 ? 0 : -edge_py;
 }
 
-int layout_obj_begin(void *obj, int x, const int *parent, int y)
+/* Change Equipment (ticket 50): the panel the card or the rows take the place of.
+   The item list's description box (3..253 from y 113), or the portrait at the
+   bottom left (-2..126 from y 144).  Once away the game no longer draws its
+   pieces, so it is remembered (as bz_desc); an object at that address that
+   draws pieces elsewhere is another one, made where the old one was freed. */
+static SMALL __attribute__((noinline)) int eq_put_away(void *obj, const short *box, int bare)
+{
+    void **a = &eq_away[eq_panel != 1];
+    if (bare)
+        return obj == *a;
+    if (eq_panel == 1 ? box[1] < 100 || box[2] - box[0] < 240
+                      : box[0] > 2 || box[1] < 120 || box[2] > 130) {
+        if (obj == *a)
+            *a = 0;
+        return 0;
+    }
+    *a = obj;
+    return 1;
+}
+
+SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
 {
     struct layout_slot *e = 0, *oldest = &layout_slots[0];
     for (int i = 0; i < LAYOUT_SLOTS; i++) {
@@ -2661,12 +2761,15 @@ int layout_obj_begin(void *obj, int x, const int *parent, int y)
         e->frame = frame_no;
     }
 
-    u32 depth = (u32)((const char *)parent - (const char *)root_parent);
-    if (!root_parent || depth > 3 * 0x44 || depth % 0x44) {
+    /* the parent's matrix is 0x44 bytes after its own parent's: depth 0..3
+       (no division: this function is Thumb, which has none) */
+    u32 off = (u32)((const char *)parent - (const char *)root_parent), depth = 0;
+    while (depth < 4 && off != depth * 0x44)
+        depth++;
+    if (!root_parent || depth == 4) {
         root_parent = parent;
         depth = 0;
     }
-    depth /= 0x44;
     if (!depth)
         inherit_dx[0] = inherit_dy[0] = 0;
     int in_dx = inherit_dx[depth], in_dy = inherit_dy[depth];
@@ -2687,11 +2790,18 @@ int layout_obj_begin(void *obj, int x, const int *parent, int y)
 
     int shift = 0, dy = 0;
     int bare = e->min > e->max;         /* no pieces of its own: a text label, or not seen yet */
+    if (!depth)
+        report_panel = !bare && e->box[0] <= 0 && e->box[2] > 0 && e->box[2] <= 253 &&
+                       e->box[2] - e->box[0] >= 250 && e->box[2] - e->box[0] <= 254 &&
+                       e->box[1] >= 96 && e->box[1] <= 104 && e->box[3] >= 186 && e->box[3] <= 192;
     if (depth && abil_tree)             /* the list's cell is the one object about a column wide */
         cur_highlight = !bare && e->box[2] - e->box[0] >= 96 && e->box[2] - e->box[0] <= 128;
     const struct rect *w = 0;
-    /* the Jobs list reaches from left of centre to the right edge */
-    int jobs_list = jobs_panel && !depth && !bare && e->box[0] >= 32 && e->box[0] < 128 && e->box[2] >= 250;
+    /* the Jobs list reaches from left of centre to the right edge; Change Equipment's
+       item list (16..241) from near the left edge to near the right one */
+    int jobs_list = !depth && !bare &&
+        ((jobs_panel && e->box[0] >= 32 && e->box[0] < 128 && e->box[2] >= 250) ||
+         (eq_panel == 1 && e->box[0] >= 8 && e->box[0] < 32 && e->box[1] < 40 && e->box[3] > 96 && e->box[3] < 140));
     /* a panel as wide as the 4:3 picture whose right end lies well outside it:
        the ability list of View Abilities */
     int abil_list = !depth && !bare && edge_shift() && e->box[0] >= -16 && e->box[0] <= 2 &&
@@ -2766,7 +2876,7 @@ int layout_obj_begin(void *obj, int x, const int *parent, int y)
                 dy = bar_bottom;
         }
         if (jobs_list)
-            shift = JOBS_SHIFT;
+            shift = jobs_panel ? JOBS_SHIFT : EQ_SHIFT;
         else if (abil_list)
             /* its pieces stop at different places past the old edge (the last
                33 px out): right until they are all off the wide picture, and
@@ -2790,6 +2900,8 @@ int layout_obj_begin(void *obj, int x, const int *parent, int y)
             shift = edge_shift();
         else if (e->box[0] <= 2 && e->box[2] <= 192)
             shift = -edge_shift();
+        else if (report_panel)
+            shift = -edge_shift();
     }
     /* the bazaar's rows go under the list (ov_draw): its panels, and those under
        its holders, placed by bz_place */
@@ -2798,6 +2910,8 @@ int layout_obj_begin(void *obj, int x, const int *parent, int y)
         if (d)
             dy = d;
     }
+    if (eq_panel && !depth && eq_put_away(obj, e->box, bare))
+        dy = 120;                           /* below the view */
     /* record it, also when it only followed its own rectangle from last frame (the
        world map's globe): otherwise it is listed every other frame, and what sits on it
        (the place name, the weather icon) would flicker between two places */
@@ -2914,7 +3028,7 @@ SMALL void still_edges(int *scratch)
         }
 }
 
-int layout_piece(short *piece, short *scratch, int obj_y)
+SMALL int layout_piece(short *piece, short *scratch, int obj_y)
 {
     int x = piece[6], y = piece[7], w = piece[8], h = piece[9];
     struct layout_slot *e = layout_cur;
@@ -2933,7 +3047,8 @@ int layout_piece(short *piece, short *scratch, int obj_y)
        area, so send them further away.  Not on a board bigger than the screen
        (tree_big, the map of Ivalice): there the pieces outside are the rest of
        the picture (ticket 24). */
-    if (wide_x != 4096 && !auction && !e->moved && !tree_big && (ax + w <= 0 || ax >= 256))
+    int loose = wide_x != 4096 && !auction && !e->moved && !tree_big;
+    if (loose && (ax + w <= 0 || ax >= 256))
         return x + (ax < 128 ? -512 : 512);
     if (wide_x != 4096 && BATTLE_PHASE == 7 && x == 0 && w == 256 && h == 32) {
         scratch[16] = scratch[22] = BAR_CUT;
@@ -2950,8 +3065,24 @@ int layout_piece(short *piece, short *scratch, int obj_y)
             x -= ABIL_TIGHT;
         return x;
     }
+    /* the Quest Report on a region's map (report_panel) */
+    if (report_panel && !cur_depth) {
+        /* the background strips are 245 wide; the right end is the border (the last 8
+           pixels and the ornaments beside it) and the emblem with its swirls, the only
+           pieces reaching below the title row */
+        int ex = 2 * edge_shift();
+        if (w >= 240)
+            scratch[16] = scratch[22] = (short)(w + ex);
+        else if (ax + w > e->box[2] - 16 || ay + h > e->box[1] + 40)
+            x += ex;
+        return x;
+    }
     /* screen-sized: the 4:3 width, and the 4:3 height or more (the auction's
-       backdrop has tabs parked above and below the picture, ticket 24) */
+       backdrop has tabs parked above and below the picture, ticket 24).  A root
+       that reaches past the bottom only is a window, not a frame (the quest results
+       window, -1..259 x -1..199, ticket 49): its pieces stay where the game put them,
+       all but the one as wide as the picture, the dimming behind the window,
+       stretched over the whole view as below. */
     int *tcs = (int *)scratch;
     if (auction && tcs[0] > tcs[6] && (tcs[0] & 0xFFF) == 0x800) {
         /* mirrored and half a texel off (the time bar's left end): sharper than the DS,
@@ -2962,8 +3093,8 @@ int layout_piece(short *piece, short *scratch, int obj_y)
     if (wide_x == 4096 || auction ||
         e->box[0] < -2 || e->box[0] > 2 || e->box[2] < 254 || e->box[2] > 259 ||
         e->box[1] > 2 || e->box[3] < 190 ||
-        ((e->box[1] < -2 || e->box[3] > 194) && cur_depth))
-        return x;
+        ((e->box[1] < -2 || e->box[3] > 194) && (cur_depth || (w < 256 && e->box[1] >= -2))))
+        goto not_frame;
     /* one piece that is the whole picture (the title screen's background): a
        still picture, not a frame.  It stays as it is; still_edges adds its
        mirror image around it when the quad is finished. */
@@ -3000,6 +3131,15 @@ int layout_piece(short *piece, short *scratch, int obj_y)
         }
     }
     return x;
+not_frame:
+    /* a strip that runs past both 4:3 edges in an object that is not screen-sized:
+       the tab bar of the quest lists and the loot list, three pieces -1..259 that
+       each stretch one texel column (ticket 46).  It runs on to the screen edges;
+       the arrows and tab names on it stay where they are. */
+    if (!loose || ax > 0 || ax + w < 256)
+        return x;
+    scratch[16] = scratch[22] = (short)(w + 2 * edge_px);
+    return x - edge_px;
 }
 
 /* windows: x, y, w, h are shorts at +0x10 in the window object */
@@ -3015,6 +3155,12 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
         shift = edge_shift();           /* touches the right edge, or sits wholly right */
     else if (at_left || x + w <= 128)
         shift = -edge_shift();
+    /* a window that shades the whole picture behind itself (window_frame_draw; patch.py
+       widens the shade to the view): Change Equipment's card and rows step away under it */
+    if ((*(u32 *)((char *)win + 0x270) >> 8) & 1)
+        shade_frame = frame_no;
+    else if (eq_panel == 3 && at_left && at_right)
+        shift = EQ_HELP_SHIFT;              /* the unit menu's help box, clear of the card */
     int dy = 0;
     if (wide_y != 4096) {
         int at_top = y <= 2, at_bottom = y + h >= 190;
@@ -3100,13 +3246,14 @@ void window_draw_speech(short *win)
 }
 void window_draw_other(short *win)  { window_draw_with(win, (void (*)(short *))GA(0x0204FFFC)); }
 
-int text_line_x(int x, int y)
+SMALL int text_line_x(int x, int y)
 {
     text_dy = 0;
     /* y is the top of the line; judge by its middle (the world map's place name starts
        a pixel above the tab it sits on) */
     y += 6;
-    for (int i = 0; i < moved_count; i++)
+    /* the last one drawn is on top: a message window over a moved list (ticket 50) */
+    for (int i = moved_count - 1; i >= 0; i--)
         if (x >= moved_rects[i].x0 && x < moved_rects[i].x1 &&
             y >= moved_rects[i].y0 && y < moved_rects[i].y1) {
             text_dy = moved_rects[i].dy;
@@ -3115,7 +3262,7 @@ int text_line_x(int x, int y)
     /* on every other frame some lines are placed before their panel is drawn (the
        world map's place name): then last frame's panels decide, or the line would
        jump between two places */
-    for (int i = 0; i < prev_count; i++)
+    for (int i = prev_count - 1; i >= 0; i--)
         if (x >= prev_rects[i].x0 && x < prev_rects[i].x1 &&
             y >= prev_rects[i].y0 && y < prev_rects[i].y1) {
             text_dy = prev_rects[i].dy;

@@ -45,6 +45,17 @@ Load a state in a script with `scripts/emu.py` `boot(state, rom="build/ffta2-1sc
 or step through one with `scripts/play.py`. Either re-injects the mod's code from the ROM you
 give it, so a state made on one display preset runs on a build of any other.
 
+A state saved while the mod's own code was running (the CPU stops wherever it is when a frame
+ends) resumes at that address in whatever build loads it. Once a code change moves that code,
+the state freezes or goes wrong while the game is fine: `s_shop.dst`, stopped inside
+`layout_obj_begin`, stopped opening Item Info (ticket 50). Before calling such a fault real,
+check where the state stopped (`emu.memory.register_arm9.pc`, the mod's code being 0x02143E20
+up to the blob's end). `scripts/repark_state.py ROM STATE` mends one: it loads it on a build it
+still runs on, steps a frame at a time until the CPU stopped in the game's code, and saves it
+again (the old one kept as `STATE.bak`). On 2026-12-05 twelve of the 155 states had stopped in
+the mod's code; `s_shop.dst` and `late/l_bazaar_list3.dst` are mended. `late/l_bazaar_done.dst`
+(made by no script) stops there every frame and cannot be.
+
 ## Europe (ticket 44)
 
 The same scripts make Europe's states from the Europe build: `STATES=states/eu SAVES=saves/eu ROM=build/ffta2-eu.nds`

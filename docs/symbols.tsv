@@ -58,7 +58,7 @@ address	kind	name	note
 0x0212e4e8	data	res_table	resource slots, 47 x 0x20 bytes; info screen sheet pictures load here (ticket 32)
 0x0212e808	data	res_slot25_owner	resource slot 25 +0 (owner arg of res_load); 5 while the ability sheet (file 0x1E) is loaded: View Abilities, Set Abilities
 0x0212e834	data	res_slot26_size	resource slot 26 +0xC, non-zero while the item sheet (file 0x1F) is loaded: Item Info, and Set Abilities as its second picture (ticket 32)
-0x021326d4	data	jobs_list_word	== 3 while the Change Jobs list is up
+0x021326d4	data	jobs_list_word	3 while the Change Jobs list is up; 2 while Change Equipment browses the unit's pieces, 1 in its item list (ticket 50); 0 in the other menus seen
 0x02143e20	data	mod_blob	old main heap start; the mod's code blob is loaded here (third autoload section); its variables follow at 0x0214BE20 (ADR 0017)
 0x0215b000	data	game_heaps	the game's ten NNS expanded heaps ("EXPH" heads) sit at fixed addresses from here to 0x02340000, whatever the heap start literal says; 0x02143E20-0x0215B000 is never used by the game (scripts/heap_free.py, ADR 0017)
 0x0212f048	data	battle_tex_heap	pointer to the battle texture heap record { start, size, free list, used list }; nodes { prev, next, start, size } (ADR 0008)
@@ -159,8 +159,11 @@ address	kind	name	note
 0x0208817c	func	screen_cover	draws a cover over the whole picture: 1 white, 2 black, 3 black half, else red; 256x192 at 0,0 (ticket 30)
 0x020881b0	site	screen_cover_x	cover's x, patched in place of redundant colour stores
 0x020881c0	site	screen_cover_size	cover's width, height and y, patched in place of redundant colour stores
+0x0204e510	site	window_shade_size	in window_frame_draw: width and height of the shade a message window draws behind itself (window +0x270 bits 8.., 1 = shade), 256x192; widened to the view (ticket 50)
+0x0204e524	site	window_shade_corner	the shade's x and y, patched in place of four redundant colour stores (ticket 50)
 0x02085df8	func	draw_rect	draws one rectangle from a description: x, y shorts, z, w and h at +0xC (20.12), four colours, alpha (ticket 30)
 0x0212ea88	data	bazaar_word	== 5 from the bazaar's recipe list until the bazaar is left, 0 in every other menu seen (ticket 33)
 0x0204ebe0	func	choice_marks_draw	draws a Yes/No box's marks and cursor at its text lines' stored x/y (0x0204CB50, 0x0204CD80); called by the window drawers (ticket 33)
 0x0204cb50	func	text_line_x_of	text line list (head via the word at 0x0204CB80; node: next +4, id +8, x +10, y +12): x of the line with id r0
 0x0204cd80	func	text_line_y_of	y of the text line with id r0 (list head via the word at 0x0204CDB0); only caller choice_marks_draw
+0x02126000	data	game_frame_count	counts the game's frames (one per ui_draw_pass); with the vblank count 0x023FFC3C (BIOS area, not in the decompile) between two savestates it gives the frame rate on any emulator (ticket 50)

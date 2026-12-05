@@ -55,7 +55,36 @@ def view_settings(blob):
     at = blob.index(b"VIEW") + 4
     v = [int.from_bytes(blob[at + 4 * i:at + 4 * i + 4], "little", signed=True) for i in range(6)]
     return at, dict(zip(("screen_w", "screen_h", "wide_x", "wide_y", "nudge_x", "nudge_y"), v))
+_slot = None
+
+
+def emu_slot():
+    """Wait for one of EMU_SLOTS (default 8) emulator slots shared by every session on
+    this machine, and hold it until the process exits. One emulator takes about 380 MB,
+    and scripts that start 8-15 at once in several sessions at the same time made the
+    system kill VS Code with every session in it. The kernel drops the lock on exit,
+    crash included. EMU_SLOTS=0 turns the limit off."""
+    global _slot
+    n = int(os.environ.get("EMU_SLOTS", "8"))
+    if _slot is not None or n <= 0:
+        return
+    import fcntl, time
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build", ".emu-slots")
+    os.makedirs(d, exist_ok=True)
+    while True:
+        for i in range(n):
+            f = open(os.path.join(d, str(i)), "w")
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                _slot = f
+                return
+            except OSError:
+                f.close()
+        time.sleep(0.2)
+
+
 def boot(state=None, rom="rom/ffta2.nds", frames=3):
+    emu_slot()
     emu = DeSmuME(); emu.open(rom); emu.volume_set(0)
     if state:
         emu.savestate.load_file(state)

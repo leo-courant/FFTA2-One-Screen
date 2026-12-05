@@ -6,6 +6,7 @@ import capstone
 import gxdump
 
 MD = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_ARM)
+MDT = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)   # the mod's SMALL functions
 REGN = ['r0','r1','r2','r3','r4','r5','r6','r7','r8','sb','sl','fp','ip','sp','lr','pc']
 
 def fx(v):
@@ -104,9 +105,10 @@ def trace_frame(emu):
 
     def value_at_write(addr=0):
         r = mem.register_arm9
-        pc = r.pc - 8
+        thumb = r.cpsr & 0x20
+        pc = r.pc - (4 if thumb else 8)
         raw = bytes(mem.unsigned[pc:pc + 4])
-        for ins in MD.disasm(raw, pc):
+        for ins in (MDT if thumb else MD).disasm(raw[:2] if thumb else raw, pc):
             if ins.mnemonic.startswith('stm'):
                 base, lst = ins.op_str.split(',', 1)
                 base = base.strip().rstrip('!')

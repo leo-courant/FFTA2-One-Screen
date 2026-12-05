@@ -287,6 +287,14 @@ def main():
         put(g(0x020881C0), asm("mov r3, #0x%x" % ((256 + 2 * side) << 12), 0) + asm("mov r2, #0x%x" % ((192 + 2 * vert) << 12), 0) +
             minus(vert) + asm("strh lr, [sp, #2]", 0),
             asm("mov r3, #0x100000", 0) + asm("mov r2, #0xc0000", 0) + asm("strh lr, [sp, #0x18]", 0) + asm("strh lr, [sp, #0x16]", 0))
+        # the shade a message window draws behind itself (the item-in-use message in Change
+        # Equipment, ticket 50): 256x192 at 0,0 in window_frame_draw, likewise to the whole view.
+        # Its four colour stores write zeros the memset before them already wrote.
+        put(g(0x0204E510), asm("mov r1, #0x%x" % ((256 + 2 * side) << 12), 0) + asm("mov r0, #0x%x" % ((192 + 2 * vert) << 12), 0),
+            asm("mov r1, #0x100000", 0) + asm("mov r0, #0xc0000", 0))
+        neg3 = lambda n: asm("mvn r3, #%d" % (n - 1) if n else "mov r3, #0", 0)
+        put(g(0x0204E524), neg3(side) + asm("strh r3, [sp, #0x24]", 0) + neg3(vert) + asm("strh r3, [sp, #0x26]", 0),
+            asm("strh r3, [sp, #0x38]", 0) + asm("strh r3, [sp, #0x3a]", 0) + asm("strh r3, [sp, #0x3c]", 0) + asm("strh r3, [sp, #0x3e]", 0))
 
     # Scion animations: both screens drawn as one tall picture (ticket 26)
     put(g(0x0201D6F8), asm("bl 0x%x" % (BLOB_ADDR + 68), g(0x0201D6F8)), asm("bl 0x%x" % g(0x020F94F8), g(0x0201D6F8)))

@@ -28,6 +28,8 @@ us	eu	jp	name
 0x02083834	0x0208383C	-	affine_set
 0x020881B0	0x020881B8	-	screen_cover_x
 0x020881C0	0x020881C8	-	screen_cover_size
+0x0204E510	0x0204E518	-	window_shade_size
+0x0204E524	0x0204E52C	-	window_shade_corner
 0x0208B0BC	0x0208B0C4	-	map_cell_visible
 0x0208CE08	0x0208CE10	-	map_stub
 0x0208F97C	0x0208F984	-	queue_stub
