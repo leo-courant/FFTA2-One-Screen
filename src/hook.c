@@ -2651,6 +2651,7 @@ static struct layout_slot {
     short box[4], acc_box[4];   /* full extent incl. piece sizes: x0, y0, x1, y1 */
 } layout_slots[LAYOUT_SLOTS];
 static struct layout_slot *layout_cur;
+static u32 name_frame;         /* the frame the name entry's panel was last drawn in */
 int layout_dy;
 int text_dy;
 
@@ -2955,6 +2956,17 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     /* record it, also when it only followed its own rectangle from last frame (the
        world map's globe): otherwise it is listed every other frame, and what sits on it
        (the place name, the weather icon) would flicker between two places */
+    /* the name entry's panel (5..251 x -37..169) stays centred, and so must everything
+       on it, drawn after it in the same frame.  Judged one by one, the tabs slid left,
+       the ornament, Delete / Done and the title right, the name field down (ticket 48).
+       Not by last frame's rectangles: with the "Proceed?" window up, the game draws the
+       screen and the window on alternate frames */
+    if (!depth) {
+        if (e->box[1] < -16 && e->box[0] > 2 && e->box[3] > 160 && e->box[3] < 190)
+            name_frame = frame_no;
+        if (name_frame == frame_no)
+            shift = dy = 0;
+    }
     int self = w && w->x0 == e->box[0] && w->y0 == e->box[1] && w->x1 == e->box[2] && w->y1 == e->box[3];
     if ((!w || self) && !bare && !is_ground && (shift || dy) && moved_count < RECT_SLOTS) {
         struct rect *r = &moved_rects[moved_count++];
