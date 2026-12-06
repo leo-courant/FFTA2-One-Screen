@@ -32,6 +32,35 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (67, "Journal update: the book on the one screen instead of black",
+     "End of a story quest (here story quest 3): after the closing talk the scene fades to black and the "
+     "game writes the new journal entry on the top screen", [
+        ("Deck (melonDS), the new entry being written: before, the screen stays black; after, the book, as the "
+         "top screen shows it (stretched to the width, as SELECT's swap in battle)",
+         "preview/t67/deck_book_before.png", "preview/t67/deck_book_after.png"),
+        ("16:9 (melonDS), the same moment", "preview/t67/169_book_before.png", "preview/t67/169_book_after.png"),
+        ("Deck, the seconds before the book opens (the top screen shows the desk, then flashes white): still black, "
+         "as before; the book comes up out of the white flash",
+         "preview/t67/deck_desk_before.png", "preview/t67/deck_desk_after.png"),
+        ("Deck, the closing talk just before: unchanged", "preview/t67/deck_scene_before.png",
+         "preview/t67/deck_scene_after.png"),
+        ("Deck, after the book closes: back on the region map, as before", "preview/t67/deck_map_before.png",
+         "preview/t67/deck_map_after.png"),
+    ]),
+    (66, "Shop: what the highlighted item teaches, under the buy and sell lists",
+     "Any shop: Buy (or Sell), move the cursor through the list and change category with left/right", [
+        ("Deck, Buy, an item that teaches three abilities, the most any item can (the game's item table has three slots; 55 of its 412 items fill all three): its ability rows (as Item Info shows them) take the "
+         "description box's place, two to a line and the third under them",
+         "preview/t66/rod_before.png", "preview/t66/rod_after.png"),
+        ("Same list, an item that teaches one", "preview/t66/saber_before.png", "preview/t66/saber_after.png"),
+        ("An item that teaches nothing (a potion): the description box stays",
+         "preview/t66/potion_before.png", "preview/t66/potion_after.png"),
+        ("Sell, an item that teaches three", "preview/t66/sell1_before.png", "preview/t66/sell1_after.png"),
+        ("Item Info (R) itself: unchanged", "preview/t66/info_potion_before.png",
+         "preview/t66/info_potion_after.png"),
+        ("16:9 (1920x1080), the three-ability item", "preview/t66/rod_16x9_before.png",
+         "preview/t66/rod_16x9_after.png"),
+    ]),
     (64, "Scrolled lists: each row's name on its row, the selected one on the bar",
      "Bazaar, recipe list: scroll down past the fifth recipe; Change Jobs: scroll down the job list", [
         ("Deck (melonDS), bazaar list scrolled to the end, cursor on the last row. Before: every name one row "

@@ -27,6 +27,7 @@ typedef unsigned int u32;
 #define POWCNT1    0x04000304
 #define DISPCNT_A  0x04000000
 #define BG1CNT_A   0x0400000A
+#define BLDCNT_A   0x04000050
 #define BG0CNT_B   0x04001008
 #define BG1CNT_B   0x0400100A
 #define MAIN_BGPAL ((u16 *)0x05000000)
@@ -443,6 +444,19 @@ static void *eq_away[2];                  /* the description box, the portrait: 
    Nowhere else: Set Abilities loads the item sheet alone too, with the unit sheet
    up, when the highlighted line of a set list has no abilities to show. */
 static u8 item_side;
+/* The shop's lists, buying and selling (ticket 66): what the highlighted item
+   teaches is only on the info screen (the item sheet, told by its frame: layer 2's
+   tile at row 1, column 0 is 0x46 there, in every region; Item Info and its jobs
+   page cover it).  Its rows (one per ability, 32 px, x 22-136 from y 96: icon and
+   name, the AP and bar, the job's tag) are shown opaque at 1:1 under the list, in
+   the description box's place, two to a line and a third centred under them.  The
+   description box is put away while there is a row (eq_put_away) and stays for an
+   item that teaches nothing (a potion's text is all there is to know about it).
+   Widescreen only.  shop_list: the list is up (the overlay stays on through it);
+   shop_rows: the highlighted item's filled rows, 0..3. */
+#define SHOP_SHEET  (SHEET_TILE == 0x46)
+#define SHOP_Y      119                   /* under the Gil box, which overlaps the description box's top */
+static u8 shop_list, shop_rows;
 static u8 eq_fit;                         /* the item list is the Fitting Room's (see layout_obj_begin) */
 static u8 ov_solid;                       /* overlay quads drawn opaque */
 static u32 shade_frame;                   /* last frame a shading window was drawn */
@@ -1109,6 +1123,21 @@ static SMALL void eq_draw(void)
     hold_layer = ov_solid = 0;
 }
 
+/* the shop's ability rows (see shop_list) */
+static SMALL void shop_draw(void)
+{
+    extern int edge_px, edge_py;
+    if (shade_frame + 3 > frame_no)         /* a message is up, on the shaded picture */
+        return;
+    hold_layer = ov_solid = 1;              /* side by side: one layer; opaque, as Change Equipment's */
+    for (int k = 0; k < shop_rows; k++) {
+        int line = k >> 1, two = line ? 0 : shop_rows > 1;
+        int x = edge_px + 128 - (two ? 116 : 57) + 118 * (k & 1);
+        ov_quad(x, 2 * edge_py + SHOP_Y + 32 * line, 22, 96 + 32 * k, 136, 127 + 32 * k);
+    }
+    hold_layer = ov_solid = 0;
+}
+
 static SMALL void ov_draw(void)
 {
     hud_begin(-4080);                       /* in front of the game's own panels */
@@ -1132,6 +1161,8 @@ static SMALL void ov_draw(void)
         hold_layer = 0;
     } else if (eq_panel || item_side == 2) {
         eq_draw();
+    } else if (shop_list) {
+        shop_draw();
     } else {
         ov_quad(20, 40, 144, 64, 256, 192); /* item_side 1 */
     }
@@ -2020,12 +2051,40 @@ static SMALL int auction_check(void)
 #endif
 }
 
+/* ---- the journal (ticket 67) ------------------------------------------------------
+ * When a story moment is completed the game fades the gameplay screen to black and writes
+ * the new entry in the book on the info screen.  Event variable 2 counts the entries: the
+ * scene's script sets it (event opcode 0x21) just before it opens the book (opcode 0x6D),
+ * and again as it closes it.  A change while the gameplay screen is held at full black is
+ * the update: the two screens are swapped (POWCNT1 bit 15, as SELECT does in battle) until
+ * the game starts lighting the gameplay screen again, for its next scene.  The game's own
+ * fade level is read (fade state +0x2C4, -16 = black), not BLDY, which cannot be read back.
+ * A change from 0 is a save being loaded; the first entries are written with the scene
+ * still showing (after battle 2), and those are left as they are. */
+static u8 journal_count, journal_on;
+
+static SMALL void journal_frame(void)
+{
+    u8 n = *(volatile u8 *)GA(0x0212D836);
+    int dark = *(volatile signed char *)GA(0x0212EE00) <= -16 && (REG16(BLDCNT_A) & 0xFF) == 0xFF;
+    if (n != journal_count && journal_count && dark && !info_screen_is_menu())
+        journal_on = 1;
+    journal_count = n;
+    if (journal_on && !dark) {
+        journal_on = 0;
+        REG16(POWCNT1) &= 0x7FFF;
+    }
+    if (journal_on)
+        REG16(POWCNT1) |= 0x8000;
+}
+
 SMALL void frame_hook(u16 *keys)
 {
 #ifdef MAP_ART
     map_art_frame();
 #endif
     title_art_frame();
+    journal_frame();
     u16 held = keys[0], pressed = keys[1];
     auction = (u8)auction_check();
     auction_project(auction);
@@ -2068,7 +2127,7 @@ SMALL void frame_hook(u16 *keys)
     /* the panels beside the Jobs list and beside Item Info need the side areas' room:
        widescreen only (on the plain 4:3 view they would cover the game's own panels) */
     jobs_panel = menu && wide_x != 4096 && JOBS_LIST;
-    eq_panel = item_side = 0;
+    eq_panel = item_side = shop_list = shop_rows = 0;
     if (menu && wide_x != 4096) {
         if (ITEM_PANEL) {
             if (!in_battle)
@@ -2077,8 +2136,14 @@ SMALL void frame_hook(u16 *keys)
             eq_panel = (u8)EQUIP_STEP;
         else if (!EQUIP_STEP && !in_battle && !RES_LOADED(25) && UNIT_SHEET)
             eq_panel = 3;                   /* the party list, the unit menu, Sort Units */
+        else if (!EQUIP_STEP && !in_battle && SHOP_SHEET) {
+            const u16 *m1 = (const u16 *)(SUB_BGVRAM + ((REG16(BG1CNT_B) >> 8) & 31) * 0x800);
+            shop_list = 1;
+            while (shop_rows < 3 && (m1[(12 + 4 * shop_rows) * 32 + 5] & 0x3FF))     /* the ability's name */
+                shop_rows++;
+        }
     }
-    if (eq_panel != 1)                      /* each step's, forgotten when it is left */
+    if (eq_panel != 1 && !shop_rows)        /* each step's, forgotten when it is left */
         eq_away[0] = 0;
     if (eq_panel < 2)
         eq_away[1] = 0;
@@ -2099,7 +2164,7 @@ SMALL void frame_hook(u16 *keys)
 #endif
     if (ov_on && !ov_parked && !tex_free(ov_tex, ov_tex + OV_WORDS * 4))
         ov_set(0);                          /* the game has claimed the heap window: let go at once */
-    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || eq_panel || item_side || (bazaar_rows && BZ_DEBUG < 2))));
+    ov_set(auction || (ov_ok && (ov_manual || jobs_panel || eq_panel || item_side || shop_list || (bazaar_rows && BZ_DEBUG < 2))));
     if (auction)
         ov_manual = 0;
     hud_hidden = ov_manual && ov_ready;
@@ -3200,16 +3265,17 @@ static SMALL __attribute__((noinline)) int bz_place(void *obj, const short *box,
 }
 
 /* Change Equipment (ticket 50): the panel the card or the rows take the place of.
-   The item list's description box (3..253 from y 113), or the portrait at the
-   bottom left (-2..126 from y 144).  Once away the game no longer draws its
+   The item list's description box (3..253 from y 113; the shop's lists' too,
+   ticket 66), or the portrait at the bottom left (-2..126 from y 144).  Once away the game no longer draws its
    pieces, so it is remembered (as bz_desc); an object at that address that
    draws pieces elsewhere is another one, made where the old one was freed. */
 static SMALL __attribute__((noinline)) int eq_put_away(void *obj, const short *box, int bare)
 {
-    void **a = &eq_away[eq_panel != 1];
+    int desc = eq_panel == 1 || shop_rows;  /* the shop's lists have the same description box */
+    void **a = &eq_away[!desc];
     if (bare)
         return obj == *a;
-    if (eq_panel == 1 ? box[1] < 100 || box[2] - box[0] < 240
+    if (desc ? box[1] < 100 || box[2] - box[0] < 240
                       : box[0] > 2 || box[1] < 120 || box[2] > 130) {
         if (obj == *a)
             *a = 0;
@@ -3440,7 +3506,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         if (d)
             dy = d;
     }
-    if (eq_panel && !depth && eq_put_away(obj, e->box, bare))
+    if ((eq_panel || shop_rows) && !depth && eq_put_away(obj, e->box, bare))
         dy = 200;                           /* below the view, a tall portrait's ears too (they
                                                start 80 above the portrait's own pieces) */
 #ifdef REGION_JP

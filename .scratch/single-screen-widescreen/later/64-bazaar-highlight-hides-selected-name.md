@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 14:46).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t64
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD b38fa82, sha1 50b3e4d0). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t64
 
 - [x] The selected recipe's name readable on the bar on Deck and 16:9, with the cursor on the first, a middle and the last row; 4:3 unchanged
 - [x] Ticket 33's requirement rows and the Yes/Cancel box unchanged

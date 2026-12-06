@@ -4,7 +4,7 @@
 
 **Blocked by:** 64 (probably the same cause: check this list first after ticket 64's fix, and close this one with it if every row shows its own name).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06) with ticket 64, waiting for the user's look. Preview: http://localhost:8766/review/#t64
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD b38fa82, sha1 50b3e4d0). Was: built (2026-12-06) with ticket 64, waiting for the user's look. Preview: http://localhost:8766/review/#t64
 
 - [x] Every row shows its own name, level with its icon, on Deck and 16:9, compared with the unmodified game on the same list; 4:3 unchanged
 - [x] Checked after scrolling the list down and back up
