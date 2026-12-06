@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by ticket 63's agent while capturing the zoom (2026-12-06); the user has not reported it.
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD 218783d, sha1 6a12c446). Was: built (2026-12-06), waiting for the user's look
 
 - [x] The far-west ruins area's region map (the longest name seen) and a short-named region: the name whole, the date and the clan line readable, on Deck and 16:9; 4:3 unchanged
 - [x] The map of Ivalice's clan line (ticket 57) unchanged

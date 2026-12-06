@@ -49,6 +49,8 @@ walk s_shop "w10,R12,w60,sbuy_info,L12,w60,sbuy_info_jobs" &
 # ticket 66: the highlighted item's ability rows under the buy and sell lists (three, one,
 # none and the description box back), and Item Info again from an item that has rows
 walk s_shop "w10,RIGHT,w40,sbuy_rows3,$D,w30,sbuy_rows1,RIGHT,w40,RIGHT,w40,RIGHT,w40,RIGHT,w40,RIGHT,w40,sbuy_rows0,LEFT,w40,R12,w60,sbuy_rows_info,R12,w90,B,w120,$D,A,w150,$D,w30,ssell_rows3" &
+# ticket 71: the window asking how many to buy, over the list (it was taken for View Abilities' list and slid right)
+walk s_shop "w10,RIGHT,w40,A,w60,UP,w20,UP,w20,sbuy_qty" &
 walk s_equip "A,w90,R12,w60,sequip_info" &
 # ticket 53: Item Info for a unit with a short name, its second page (L: the jobs that can
 # wear the item, nothing added), and a Set Abilities list with its first line (no abilities to show) highlighted

@@ -32,6 +32,23 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (71, "Shop: the window asking how many to buy or sell, back over the list",
+     "Any shop: Buy (or Sell), pick an item with A; the window that asks how many opens over the list", [
+        ("Deck, buying three Rods. Before: the window slid 82 pixels right, its total cut by the view's edge; "
+         "after: over the list, where the game puts it",
+         "preview/t71/deck_qty3_before.png", "preview/t71/deck_qty3_after.png"),
+        ("The game's own 4:3 picture (widescreen off, placed as the Deck shows the 4:3 part) beside the fix, "
+         "same moment: the window sits over the list the same way",
+         "preview/t71/game_qty3.png", "preview/t71/deck_qty3_after.png", None, ("GAME 4:3", "AFTER")),
+        ("Deck, an item that teaches nothing (the description box under the list)",
+         "preview/t71/deck_qty_before.png", "preview/t71/deck_qty_after.png"),
+        ("Deck, selling a Potion: the same window, the same fault", "preview/t71/deck_sell_before.png",
+         "preview/t71/deck_sell_after.png"),
+        ("16:9 (1920x1080), buying three Rods", "preview/t71/w_qty3_before.png", "preview/t71/w_qty3_after.png"),
+        ("Europe, Deck", "preview/t71/eu_qty3_before.png", "preview/t71/eu_qty3_after.png"),
+        ("Battle, View Abilities (the list the window was taken for): unchanged",
+         "preview/t71/abil_before.png", "preview/t71/abil_after.png"),
+    ]),
     (70, "Region map: the clan line's date no longer written over a long region name",
      "Map of Ivalice: pick the ruins area in the far west (A) and stand on its region map; the top line of "
      "date, CP and Gil is there whenever the Main Menu button shows", [

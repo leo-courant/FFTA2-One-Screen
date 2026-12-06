@@ -3230,7 +3230,9 @@ static short inherit_dx[5], inherit_dy[5];
 #define ABIL_CELL  118      /* the game's column pitch in this list */
 #define LIST_CELL  0x94
 #define LIST_COLS  0x9E
-#define ABIL_WIDE(b) ((b)[2] >= 272)
+/* (more than half the picture high: the shop's quantity window, -7..313 x 64..112 on the
+   frame it opens, is as wide, and slid right with the list it was taken for, ticket 71) */
+#define ABIL_WIDE(b) ((b)[2] >= 272 && (b)[3] - (b)[1] >= 96)
 #endif
 static u32 abil_frame;
 static void *abil_obj;     /* the list's panel, once recognised: it loses pieces while slid out */
