@@ -1,8 +1,8 @@
 # FFTA2 One Screen
 
-A patch for *Final Fantasy Tactics A2: Grimoire of the Rift* (Nintendo DS, US version) that puts
-the whole game on one screen, for playing in an emulator on a Steam Deck, a PC monitor or a
-phone.
+A mod for *Final Fantasy Tactics A2: Grimoire of the Rift* (Nintendo DS, US and European
+versions) that puts the whole game on one big screen, for playing in an emulator on a PC, a
+handheld like the Steam Deck, or a phone. **[How to use it](#how-to-use)**.
 
 ![Before and after: the DS's two screens on the left, the same battle on one wide screen with this mod on the right](docs/pictures/battle.png)
 
@@ -57,48 +57,82 @@ It is made for emulators. Real DS hardware is not supported.
 
 ## How to use
 
-You set it up once: patch your ROM, then set the emulator to show only the bottom screen,
-stretched. **[docs/setup-guide.md](docs/setup-guide.md)** has every step in detail, including the
-Steam Deck in Game Mode, EmuDeck, and other emulators on PC and phones.
+You set this up once. At the end, the modded game opens in your emulator and fills your
+screen.
 
-### 1. Check your ROM
+**What you need:**
 
-You need your own dump of the US or European cartridge, *Final Fantasy Tactics A2: Grimoire
-of the Rift*. The Japanese version won't work yet, and neither will trimmed ROMs.
-It must match exactly:
+- **Your game as a file.** A DS game copied from your own cartridge is one file ending in
+  `.nds` (people call it a **ROM**). It must be the US or European version, unchanged. This
+  project can't give you one.
+- **A DS emulator**, the app that plays the game. [melonDS](https://melonds.kuribo64.net/) is the
+  one tested with the mod. It's free on Windows, Mac, Linux and Android; on Linux (and the
+  Steam Deck) it's in the software store. Other emulators work too: see
+  [the setup guide](docs/setup-guide.md#other-emulators-pc-and-phones).
+- **A web browser**, for step 1.
 
-| | US (`A6FE`) | Europe (`A6FP`) |
-| --- | --- | --- |
-| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
-| CRC32 | `5826b0b0` | `adb2d534` |
-| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` |
+**The steps:**
 
-### 2. Download the patch for your screen
+1. [Turn your game file into the modded game](#1-turn-your-game-file-into-the-modded-game)
+2. [Show one screen, stretched to fill](#2-show-one-screen-stretched-to-fill)
+3. [Put SELECT on an easy button](#3-put-select-on-an-easy-button)
+4. [Play](#4-play)
 
-From the [Releases page](https://github.com/leo-courant/FFTA2-One-Screen/releases), take the
-file that matches the shape of your display. The shape is fixed when you patch and can't be
-changed in the game afterwards.
+### 1. Turn your game file into the modded game
 
-| File | For |
+The mod doesn't contain the game. It's a small **patch file**: a list of changes to make to your
+game file. A website applies those changes and gives you a new game file with the mod in it.
+Your original file stays as it was.
+
+**a. Download the patch for your screen's shape.** The mod makes the picture as wide as your
+screen, so the patch has to match the screen's shape. Take one file from the
+[Releases page](https://github.com/leo-courant/FFTA2-One-Screen/releases) (under "Assets"):
+
+| Your screen | File |
 | --- | --- |
-| `ffta2-1screen-deck.bps` | Steam Deck and other 16:10 screens (1280x800, 1920x1200…) |
-| `ffta2-1screen-16x9.bps` | 16:9 monitors, TVs and laptops (1920x1080 and up) |
-| `ffta2-1screen-4x3.bps` | the game's own 4:3 picture, for emulators that can't stretch one screen; you still get the banner, turn order and SELECT page |
-| `ffta2-1screen-patcher.py` | ROMs that already carry another mod (see [With other mods](#with-other-mods)); it works out the version itself |
+| 16:10, a little taller than a TV (1280x800, 1920x1200, 2560x1600): Steam Deck, many laptops | `ffta2-1screen-deck.bps` |
+| 16:9, the TV shape (1920x1080, 2560x1440, 3840x2160): most monitors, TVs and laptops; also phones | `ffta2-1screen-16x9.bps` |
+| You want the DS's original shape, or your emulator can't stretch the picture (step 2) | `ffta2-1screen-4x3.bps` |
 
-For the European ROM, take the same files with `-eu` in the name (`ffta2-1screen-eu-deck.bps`
-and so on).
+- **Not sure of your shape?** Look up your screen's resolution and divide the first number by
+  the second. About 1.6 is 16:10. About 1.78 or more is 16:9.
+- **European game?** Take the same file with `-eu` in its name, such as
+  `ffta2-1screen-eu-deck.bps`.
 
-### 3. Patch
+**b. Apply it.**
 
-Apply the `.bps` file to your ROM with any BPS patcher:
-[Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) runs in the browser (phones too),
-and Flips is a common one on PC. If the patcher reports a checksum mismatch, your ROM isn't the
-clean US dump, and the result won't work. Keep your original ROM for updates.
+1. Open [Rom Patcher JS](https://www.marcrobledo.com/RomPatcher.js/) in your browser.
+2. For **ROM file**, choose your `.nds` game file.
+3. For **Patch file**, choose the `.bps` file you downloaded.
+4. Click **Apply patch**. Your browser saves a new `.nds` file: the modded game. You can rename
+   it, for example to `ffta2-1screen.nds`.
 
-### 4. Set up the emulator
+**Check it worked:** the patcher shows no error. If it says the **checksum** doesn't match, your
+game file isn't the one this patch expects. Try the other region's file (with or without `-eu`).
+If both fail, see [Troubleshooting](#troubleshooting).
 
-melonDS 1.1 is the tested emulator. The settings that matter:
+Keep your original game file. You'll need it for updates, or to try a different shape.
+
+### 2. Show one screen, stretched to fill
+
+An emulator normally shows the DS's two screens, each one small. The mod has moved everything
+onto the bottom screen and made it wide. So the emulator should show only that screen,
+stretched over your whole display.
+
+Look for these four settings in your emulator. The names change a little from one emulator to
+another.
+
+| Set this | Why | Usually called |
+| --- | --- | --- |
+| Show only the bottom screen | The top screen isn't needed any more. | Screen layout or screen sizing: "Bottom only" |
+| Stretch it to fill the display | Otherwise the picture looks squeezed, with black bars at the sides. | Aspect ratio: "Window", "Full" or "Stretch". Turn integer scaling off. |
+| Draw 3D at a high resolution | Otherwise the stretched picture looks blurry and shaky. | Internal resolution: 8x, or as high as your device runs smoothly |
+| Play in fullscreen | Otherwise the window's menu bar covers part of the picture. | Fullscreen |
+
+With the `4x3` patch you only need the first one.
+
+<details>
+<summary>The exact settings in melonDS</summary>
 
 | Where | Setting | Value |
 | --- | --- | --- |
@@ -109,37 +143,72 @@ melonDS 1.1 is the tested emulator. The settings that matter:
 | View → Aspect ratio → Bottom | | Window |
 | View | Force integer scaling | off |
 | View | Screen filtering | off |
+| Config → Input and hotkeys → General hotkeys | Toggle fullscreen | any key or button |
 
-Play in fullscreen (`melonDS -f your-rom.nds`, or the "Toggle fullscreen" hotkey); otherwise the
-menu bar takes a strip of the screen. Put SELECT on a button that is easy to hold: on the Steam
-Deck a back button (L4 or R4) works well. Other emulators need the same four things (high
-resolution 3D, bottom screen only, stretched to fill, SELECT on a button); the
-[setup guide](docs/setup-guide.md#other-emulators-pc-and-phones) lists settings for each.
+</details>
 
-### 5. Play
+### 3. Put SELECT on an easy button
 
-You play with the game's normal buttons. The mod adds two actions on SELECT:
+The mod adds two actions to the SELECT button: a tap and a half-second hold (step 4). You'll use
+them a lot. In your emulator's controls settings, put SELECT on a button you can press and hold
+without moving your thumbs, such as a shoulder button or a back button.
+
+### 4. Play
+
+Open the new `.nds` file in your emulator. You play with the game's normal buttons, plus:
 
 | Do this | In battle | In menus (shops, party, equipment, world map) |
 | --- | --- | --- |
-| **Tap SELECT** | Shows the game's top screen full size; tap again to return | Lays the top screen's page over the menu as a see-through sheet; the D-pad keeps it up, A, B, X, Y or START close it |
-| **Hold SELECT** (half a second) | Turns the banner and turn order off or back on | Same |
+| **Tap SELECT** | Shows the top screen's page full size. Tap again to go back. | Lays the top screen's page over the menu, see-through. The D-pad keeps it open. A, B, X, Y or START close it. |
+| **Hold SELECT** (half a second) | Hides or shows the banner and the turn order. | Same |
 
-- A tap counts when you let go of SELECT. SELECT pressed together with another button does
-  nothing in the mod, so emulator hotkeys that use SELECT are safe.
-- The game's soft reset (L + R + START + SELECT) still works.
-- Use the buttons rather than touch: touch isn't adjusted for the wider picture.
-- **Saves:** in-game saves work as usual (the save file is named after the ROM, so to bring an
-  old save across, give it the patched ROM's name). Emulator savestates don't carry over
-  between the unpatched game and the mod, or between two patch files.
+- A tap counts when you **let go** of SELECT. SELECT pressed together with another button does
+  nothing in the mod, so emulator shortcuts that use SELECT still work.
+- Use the buttons, not touch. Touch isn't adjusted for the wider picture.
+- **Bringing an old save:** the emulator keeps the in-game save next to the game file, with the
+  same name (for example `ffta2-1screen.sav`). Copy your old save there and give it that name.
+- **Savestates** (the emulator's own quick saves) from the unmodded game don't work with the mod.
+  Use an in-game save to switch.
 
-## With other mods
+## Troubleshooting
 
-The `.bps` files only apply to the clean ROM. To combine this mod with another one, use the
-patcher script, which needs Python 3 and nothing else:
+| Problem | Fix |
+| --- | --- |
+| The patcher says the checksum doesn't match | Try the other region's patch (with or without `-eu`). If both fail, your game file is a different version, trimmed, or already modded. [Which game files work](#which-game-files-work) lists the exact ones. For a game file with another mod in it, see [With other mods](#with-other-mods). |
+| You still see two screens | Set the layout to bottom screen only (step 2). |
+| The picture is squeezed, with black bars at the sides | Set the aspect ratio to stretch, and turn integer scaling off (step 2). Check that the patch matches your screen's shape (step 1). |
+| The picture looks blurry or shaky | Raise the internal 3D resolution (step 2). |
+| A menu bar or window border takes part of the screen | Play in fullscreen (step 2). |
+| SELECT does nothing, or it also fast-forwards | Another program has SELECT as a shortcut button. EmuDeck and RetroArch do this: see [If you use EmuDeck](docs/setup-guide.md#if-you-use-emudeck). |
+| Tapping the touch screen hits the wrong place | Use the buttons. Touch isn't adjusted for the wider picture. |
 
-1. Apply the other mod to your clean ROM first, the way that mod says to.
-2. Then add this one:
+## More details
+
+### Which game files work
+
+The patches work only on these exact game files. A tool that shows a file's **CRC32** or
+**SHA-1** (many file managers and 7-Zip can) tells you which one you have.
+
+| | US (`A6FE`) | Europe (`A6FP`) |
+| --- | --- | --- |
+| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
+| CRC32 | `5826b0b0` | `adb2d534` |
+| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` |
+
+The Japanese version doesn't work yet.
+
+[The setup guide](docs/setup-guide.md) explains each shape in detail, and how to make a patch
+for a screen size that isn't listed.
+
+### With other mods
+
+The `.bps` files only work on the unchanged game. To add this mod to a game file that already
+has another mod in it, use `ffta2-1screen-patcher.py` from the Releases page. It needs
+[Python 3](https://www.python.org/downloads/) and nothing else.
+
+1. Apply the other mod to your game file first, the way that mod says to.
+2. Then run this in a terminal, in the folder with both files (`--display` takes `deck`, `16x9`
+   or `4x3`, as in step 1):
 
    ```sh
    python3 ffta2-1screen-patcher.py your-modded-ffta2.nds ffta2-1screen.nds --display deck
@@ -153,11 +222,11 @@ one of them too, the patcher lists them and writes nothing.
 - **May clash:** mods that change screens, menus or text, or that add code of their own. Text
   mods can also get cut off: the banner and the ability list were sized for the original texts.
 - **Not detectable when patching:** this mod uses 64 KB of the game's main memory (from
-  0x02143E20, where the game's heap used to start) and some video memory while the game runs. Another mod that adds code and uses the same memory would break
-  in play, not when patching.
+  0x02143E20, where the game's heap used to start) and some video memory while the game runs.
+  Another mod that adds code and uses the same memory would break in play, not when patching.
 - Apply this mod **last**, and only once.
 
-## Building it yourself
+### Building it yourself
 
 The release files are built from this repository with Python 3, `ziglang` and `keystone-engine`
 (see [Building for another size](docs/setup-guide.md#building-for-another-size), which also makes
