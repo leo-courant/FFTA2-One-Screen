@@ -11,6 +11,12 @@ A pair is (caption, before, after) or (caption, before, after, crop box).
 A fifth item, (left word, right word), replaces BEFORE and AFTER where the two pictures
 are not a fault and its fix (ticket 58: the USA version beside the Japan one); the bands
 are then blue, and the caption says what is compared.
+
+The page shows only the tickets the user still has to look at: those the board
+(scripts/tickets.py) lists as waiting for the user or in progress.  Done tickets keep
+their pairs here but are left off the page (the user, 2026-12-06: no need to show what
+is already done).  A ticket back for another review round replaces its earlier pairs
+with the new round's, so the page shows only its latest changes.
 """
 import html
 import os
@@ -26,6 +32,26 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (63, "World map: the zoom into an area and back out",
+     "Map of Ivalice, late save: pick an area (A) and watch the zoom to its own map; then back out (B)", [
+        ("Deck, zooming into Camoa (times from the A press). Before: the area's own map flew in from the wrong "
+         "place, a grey bar showed at the right edge, and the figure and arrows were left behind; after: it grows "
+         "where it stands", "preview/t63/camoa_in_before.png", "preview/t63/camoa_in_after.png"),
+        ("Same zoom, one moment large (1.30 s)",
+         "preview/t63/camoa_078_before.png", "preview/t63/camoa_078_after.png"),
+        ("The unmodified game (its lower screen, enlarged as the Deck shows the 4:3 part) beside the fix, same "
+         "moments", "preview/t63/camoa_in_game.png", "preview/t63/camoa_in_after.png", None,
+         ("UNMODIFIED GAME", "AFTER")),
+        ("Deck, backing out of Targ Wood to the map. Before: the area's map jumped about and a garbled patch "
+         "showed at the bottom (the edge art written over the area's picture)", "preview/t63/targ_out_before.png",
+         "preview/t63/targ_out_after.png"),
+        ("Deck, into an area at the map's far left (the Ruins, below the globe), ending on its region "
+         "map. Before: grey and black bands at the left, and the region map slid right, off the figure",
+         "preview/t63/ruins_in_before.png", "preview/t63/ruins_in_after.png"),
+        ("Deck, backing out of the Ruins", "preview/t63/ruins_out_before.png", "preview/t63/ruins_out_after.png"),
+        ("16:9, zooming into Camoa", "preview/t63/camoa_in_16x9_before.png",
+         "preview/t63/camoa_in_16x9_after.png"),
+    ]),
     (61, "Thin line through the target's portrait",
      "Battle: choose an action and a target; the target's portrait, bottom right (and a speech bubble with its speaker on the right)", [
         ("Deck size (melonDS 8x), close up. The wolf as the target of Cure (your tomato is not in a test save): "
@@ -192,10 +218,24 @@ def pair_png(before, after, crop, dest, words=None):
     out.save(dest)
 
 
+def open_tickets():
+    """Numbers of the tickets waiting for the user's look or being built."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import tickets
+    return {t["n"] for t in tickets.board() if t["state"] in ("review", "building")}
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     body, missing = [], []
-    for num, title, where, pairs in PAIRS:
+    shown = open_tickets()
+    for f in os.listdir(OUT):                 # pictures of tickets no longer shown
+        if f.endswith(".png") and f.split("_")[0][1:].isdigit() and int(f.split("_")[0][1:]) not in shown:
+            os.remove(os.path.join(OUT, f))
+    todo = [t for t in PAIRS if t[0] in shown]
+    if not todo:
+        body.append("<p>Nothing is waiting for your look.</p>")
+    for num, title, where, pairs in todo:
         body.append(f'<h2 id="t{num}">Ticket {num}: {html.escape(title)}</h2>'
                     f'<p>Where in the game: {html.escape(where)}</p>')
         for i, p in enumerate(pairs):
@@ -209,7 +249,7 @@ def main():
             pair_png(before, after, crop, os.path.join(OUT, name), p[4] if len(p) > 4 else None)
             body.append(f'<h3>{html.escape(caption)}</h3>'
                         f'<a href="{name}"><img src="{name}" alt="before, after"></a>')
-    nav = " ".join(f'<a href="#t{n}">{n}</a>' for n, *_ in PAIRS)
+    nav = " ".join(f'<a href="#t{n}">{n}</a>' for n, *_ in todo)
     page = ('<!doctype html><meta charset="utf-8"><title>Review: before and after</title>'
             '<style>body{background:#16161a;color:#ddd;font:16px/1.5 system-ui;margin:0;padding:20px}'
             'h2{margin:48px 0 0;border-top:2px solid #555;padding-top:16px}h3{margin:20px 0 6px;font-size:16px}'

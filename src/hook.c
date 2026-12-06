@@ -3263,7 +3263,6 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     if (!depth) {
         bz_holder = bazaar_rows && x == 128 && y == 96;    /* see bz_place */
         abil_tree = 0;
-        tree_big = e->box[0] < 0 && e->box[1] < 0 && e->box[2] > 256 && e->box[3] > 192;
         card_zoom = 0;
     }
     cur_depth = (u8)depth;
@@ -3276,6 +3275,31 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     e->base_y = (short)(y - *(short *)((char *)obj + 0x6E) + parent[10] - in_dy);
     layout_cur = e;
     frame_up = 0;
+
+    /* Where the object shows (sb: x0, y0, x1, y1).  Its box is in its own pixels, and the
+       game can scale it (+0x64, 20.12) about its pivot: as one zooms into the other, the
+       map of Ivalice goes from 1 to 2 and a region's picture from 1/2 to 1 (ticket 63).
+       At scale 1 (nearly every object), the box itself, with no reckoning: this runs for every
+       object every frame, and in battle the game's frames are close to full (a lag frame). */
+    int sb[4], sc = *(int *)((char *)obj + 0x64);
+    if (sc == 4096) {
+        sb[0] = e->box[0]; sb[1] = e->box[1]; sb[2] = e->box[2]; sb[3] = e->box[3];
+    } else {
+        for (int i = 0; i < 4; i++) {
+            int c = i & 1 ? e->base_y + *(short *)((char *)obj + 0x6E) : e->base + *(short *)((char *)obj + 0x6C);
+            sb[i] = c + ((sc * (e->box[i] - c)) >> 12);
+        }
+    }
+    /* a zooming object is part of the picture, not of a panel: the region's picture zooms in
+       from its area's place on the map, and while its origin passed under the globe it went
+       where the globe went; the map behind a region's map, at twice its size, looked by its
+       own pixels like a panel running off the right edge on the far west's regions, and slid
+       right with the region on it */
+    int scaled = sc != 4096;
+    if (!depth)
+        /* a board that reaches past the 4:3 picture on all four sides where it shows: the
+           map of Ivalice, also while it zooms (its edges' art, its pieces beyond the picture) */
+        tree_big = sb[0] < 0 && sb[1] < 0 && sb[2] > 256 && sb[3] > 192;
 
     int shift = 0, dy = 0;
     int bare = e->min > e->max;         /* no pieces of its own: a text label, or not seen yet */
@@ -3307,7 +3331,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         abil_frame = frame_no;
         abil_tree = 1;
     }
-    if (!depth && !jobs_list && !abil_list && !bz_holder) {
+    if (!depth && !jobs_list && !abil_list && !bz_holder && !scaled) {
         /* an object that sat inside a window or a moved panel last frame goes
            where that went; one without pieces is judged by its origin */
         for (int i = 0; i < prev_count && !w; i++) {
@@ -3332,22 +3356,25 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         dy = w->dy;
     } else if (is_ground) {
         /* where the ground's own edge shows inside the wide picture, slide it
-           out to the real screen edge, as far as it still covers the other side */
+           out to the real screen edge, as far as it still covers the other side.
+           Judged by where it shows (sb): as the map zooms in, the slide eases off while
+           the map grows past the view's edges, and what lies on the map follows (ticket 63) */
+        const int *b = sb;
         int ex = edge_shift(), ey = wide_y != 4096 && !auction ? edge_py : 0;
-        if (e->box[0] > -ex && e->box[2] - ex - e->box[0] >= 256 + ex)
-            shift = -ex - e->box[0];
-        else if (e->box[2] < 256 + ex && e->box[0] + 256 + ex - e->box[2] <= -ex)
-            shift = 256 + ex - e->box[2];
-        if (e->box[1] > -ey && e->box[3] - ey - e->box[1] >= 192 + ey)
-            dy = -ey - e->box[1];
-        else if (e->box[3] < 192 + ey && e->box[1] + 192 + ey - e->box[3] <= -ey)
-            dy = 192 + ey - e->box[3];
-        ground.x0 = e->box[0]; ground.y0 = e->box[1]; ground.x1 = e->box[2]; ground.y1 = e->box[3];
+        if (b[0] > -ex && b[2] - ex - b[0] >= 256 + ex)
+            shift = -ex - b[0];
+        else if (b[2] < 256 + ex && b[0] + 256 + ex - b[2] <= -ex)
+            shift = 256 + ex - b[2];
+        if (b[1] > -ey && b[3] - ey - b[1] >= 192 + ey)
+            dy = -ey - b[1];
+        else if (b[3] < 192 + ey && b[1] + 192 + ey - b[3] <= -ey)
+            dy = 192 + ey - b[3];
+        ground.x0 = (short)b[0]; ground.y0 = (short)b[1]; ground.x1 = (short)b[2]; ground.y1 = (short)b[3];
         ground.shift = (short)shift;
         ground.dy = (short)dy;
         ground_set = 1;
         ground_frame = frame_no;
-    } else if (!depth && !bare) {
+    } else if (!depth && !bare && !scaled) {
         /* as wide as the 4:3 picture (a still picture, the title's copyright
            line), or well clear of both sides and centred on it (the title
            menu 60..210, the difficulty menu 70..221): stays centred across, still pushed to the top or

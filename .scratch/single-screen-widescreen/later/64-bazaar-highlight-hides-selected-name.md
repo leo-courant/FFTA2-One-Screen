@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 14:46).
 
-**Status:** ready-for-agent
+**Status:** in progress (2026-12-06)
 
 - [ ] The selected recipe's name readable on the bar on Deck and 16:9, with the cursor on the first, a middle and the last row; 4:3 unchanged
 - [ ] Ticket 33's requirement rows and the Yes/Cancel box unchanged
@@ -21,3 +21,7 @@ Where: `shots/deck/20261206144659_1.jpg` (Game Mode, 1280x800, the Deck's build 
 - Bazaar test states: `states/late/l_bz_list.dst`, `l_bz_list3.dst`, `l_bazaar_list.dst`, `l_bazaar_list3.dst` (tickets 33's notes say what each shows). Compare each with `PLAIN=1`.
 - `bazaar_word` (0x0212EA88) is 5 from the recipe list until the bazaar is left.
 - Ticket 65 (the names one row up, the last row empty) is probably the same fault; fix them together if so.
+
+## Also seen in Change Jobs (2026-12-06, 19:21)
+
+`shots/deck/20261206192126_1.jpg` and `20261206192132_1.jpg` (the Deck's build HEAD 4c3e019): Change Jobs' list (panel about x 495-1195, y 200-545; rows at y about 215, 270, 327, 383, 440, 497) shows the same fault as the bazaar's. The first job's name is drawn over the list's title (y about 215, over the title tab at x 510-580), every name is one row up, the highlighted row's name is hidden under the bar (only its first letter's top shows in the second shot), and the last row has no name. The fix must cover this list too: check whether the cause is the same `window_draw_with` change of ticket 59, and check the other list windows built the same way (Set Abilities, the shop's lists, the quest list) while you are there.

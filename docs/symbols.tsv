@@ -47,6 +47,7 @@ address	kind	name	note
 0x020b0734	func	layout_piece_draw	draws one layout piece as a textured quad; scratch quad in r8 (texcoords 20.12 at words 0/1,3/4,6/7,9/10, positions as shorts at +8/+0x14/+0x20/+0x2C)
 0x020b0b4c	site	still_stub	END_VTXS of a layout piece's quad; still_edges adds the mirrored edges of a full-screen still picture (ticket 12)
 0x020b145c	site	layout_clip_checks	0x020b145c-0x020b1474: on-screen bounds tests for layout pieces, widened by patch.py
+0x020b2dc0	func	layout_obj_matrix	sets one layout object's matrix and draws its pieces: translate (position from the parent + object +0x1C/+0x1E + pivot +0x6C/+0x6E), scale by +0x64 (20.12, x and y), translate back by the pivot. The game zooms the map of Ivalice (1 to 2) and a region's picture (1/2 to 1) with +0x64 as one zooms into the other (ticket 63)
 0x020b2e98	site	layout_obj_stub	layout object hook: r0 = parent matrix (translation words 9/10), r8 = y
 0x020b2ff0	func	layout_tree_draw	draws a layout object tree; children get the parent's finished 4x3 matrix from 0x44-byte slots
 0x020b3208	func	grid_list_layout	grid list widget; cell width +0x94, columns +0x9E, own width +0x20 (ticket 22)
