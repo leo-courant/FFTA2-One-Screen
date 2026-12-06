@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by ticket 66's agent (2026-12-06); it was there before ticket 66. The user has not reported it.
 
-**Status:** ready-for-agent
+**Status:** in progress (2026-12-06)
 
 - [ ] The quantity window whole and readable when buying, on Deck and 16:9, compared with the unmodified game; 4:3 unchanged
 - [ ] Ticket 66's ability rows and the buy list unchanged

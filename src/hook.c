@@ -1274,6 +1274,10 @@ static u8 clan_lo[4], clan_hi[4], clan_acc_lo[4], clan_acc_hi[4];
 static u8 clan_ready, clan_band_no;
 static u32 clan_sum[24];                    /* what each band's pieces held when last written */
 static u32 clan_btn;                        /* the frame the Main Menu button was last drawn in */
+/* the right end of the region's name (top left), in the view's pixels, and the frame
+   it was last measured in (label_y, ticket 70) */
+static short clan_name_r;
+static u32 clan_name_frame;
 
 #ifdef REGION_JP
 static SMALL void clan_cols(int ty, int *lo, int *hi)
@@ -1434,7 +1438,11 @@ static SMALL void clan_draw(void)
     clan_piece(3, gil, y);
     hold_layer = 1;
     clan_piece(2, cp, y);
-    if (date < 60) {                        /* no room beside the region's name: a line down */
+    /* no room beside the region's name: a line down.  The name is as long as the
+       region's (measured by label_y; the far-west ruins area's reaches past x 100 on
+       the Deck); 60 when it was not seen */
+    int name_r = clan_name_frame + 4 > frame_no ? clan_name_r + 8 : 60;
+    if (date + 4 * clan_lo[0] < name_r) {
         date = right - date_w;
         y += 14;
     }
@@ -4207,10 +4215,22 @@ __attribute__((naked, used)) void label_stub(void)        /* at 0x0204CF84 and 0
  * game reads it for the draw; the label holds x and y as shorts at +4 and +6.
  * Only when a piece did go to the top edge: a scrolled list's names (the bazaar's
  * recipes, Change Jobs) are labels a pixel above an origin that lies above the
- * picture, and went up a row with nothing pushed (ticket 64). */
+ * picture, and went up a row with nothing pushed (ticket 64).
+ * While the clan line is up, a label in the top left corner is the region's name: its
+ * right end, its text measured by the game's own width function (text at +0xC), keeps
+ * the clan line's date clear of it (ticket 70). */
 static SMALL __attribute__((used)) int label_y(const short *label)
 {
     int y = label[3];
+    if (clan_on && layout_cur && layout_cur->base_y + y < 24) {
+        int x = layout_cur->base + layout_cur->moved + label[2];
+        if (x < 128) {
+            x += edge_shift() + ((int (*)(const char *))GA(0x02085414))(*(const char *const *)(label + 6));
+            if (clan_name_frame != frame_no || x > clan_name_r)
+                clan_name_r = (short)x;
+            clan_name_frame = frame_no;
+        }
+    }
     if (layout_cur && frame_up && y + 6 + layout_cur->base_y < frame_up)
         y -= edge_py;
     return y;

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 19:23).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t69 (`preview/t69/`)
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD 356c64b, sha1 516a3caa). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t69 (`preview/t69/`)
 
 - [x] Compared with the unmodified game (4:3, `PLAIN=1`) on the same region map: the figure, the cursor, the quest balloons, the exit arrows and the X marks at the same places relative to the area's map, on Deck and 16:9; 4:3 unchanged
 - [x] Checked on at least two regions, with the cursor moved to several places, and after zooming in from the map of Ivalice and after moving between regions

@@ -187,3 +187,4 @@ address	kind	name	note
 0x02086e90	func	fade_start	starts a screen fade from a 16-byte request (screens, kind, level, frames) (ticket 67)
 0x0212eb3c	data	fade_state	the screen fades: +0x2C4 (0x0212EE00) the gameplay screen's level, +0x2CC the info screen's, signed bytes -16 (black) .. 0 .. +16 (white); +0x2C0/+0x2C8 = a new level to apply. Applied each frame by 0x02086DA0 -> 0x0208A410 into BLDCNT/BLDY (BLDY cannot be read back, so the mod reads the level here) (ticket 67)
 0x0212ee00	data	fade_main_level	fade_state +0x2C4: the gameplay screen's fade level, -16 = black (ticket 67)
+0x02085414	func	text_width	r0 = text: its width in pixels, to its end or first line break (a char); the label drawer (0x020AFFAC) right-aligns and centres with it; the clan line measures the region name with it (ticket 70)

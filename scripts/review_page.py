@@ -32,6 +32,22 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (70, "Region map: the clan line's date no longer written over a long region name",
+     "Map of Ivalice: pick the ruins area in the far west (A) and stand on its region map; the top line of "
+     "date, CP and Gil is there whenever the Main Menu button shows", [
+        ("Deck, the far-west ruins area (the longest name seen; the late save's largest CP and Gil). Before: the "
+         "date ran over the end of the name; after: the name is measured, and as the date would reach it, the date "
+         "takes a second line, right-aligned under Gil, with the auction's days under it (the fallback ticket 57 "
+         "planned for this case; you have not seen it yet)",
+         "preview/t70/ruins_before.png", "preview/t70/ruins_after.png"),
+        ("16:9 (1920x1080), the same region", "preview/t70/w_ruins_before.png", "preview/t70/w_ruins_after.png"),
+        ("Deck, a short-named region, late save: unchanged, the date stays beside the name",
+         "preview/t70/deck_short_late_before.png", "preview/t70/deck_short_late_after.png"),
+        ("Deck, a short-named region, early save: unchanged", "preview/t70/deck_short_early_before.png",
+         "preview/t70/deck_short_early_after.png"),
+        ("Deck, the map of Ivalice: its clan line unchanged", "preview/t70/deck_ivalice_before.png",
+         "preview/t70/deck_ivalice_after.png"),
+    ]),
     (69, "Region map: the area's map back under the figure, the cursor and the balloons",
      "Map of Ivalice: pick an area (A) and stand on its own map; move the cursor about. Two regions had it "
      "(the port region of your 19:23:46 screenshot, and the region two areas further along with R from it)", [
