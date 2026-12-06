@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Asked for by the user (2026-12-04, ticket 44).
 
-**Status:** in progress (2026-12-06). The Japan build runs the mod through everything the test states reach: opening, both early battles, every menu, the late save's screens, a bazaar trade and an auction, each compared with USA picture by picture. Left: a look in melonDS, three screens the menu walk misses, and the release. Preview: http://localhost:8765/t58/ (`preview/t58/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Japan runs the mod from the title through the late game, in the test emulator and in melonDS, and is in the release files (`dist/release/`, built here, not published). Review: http://localhost:8766/review/#t58 (20 pictures); every screen: http://localhost:8765/t58/ (`preview/t58/`, made before the third session's fixes)
 
 - [x] `docs/regions.tsv` has Japan's address for everything the mod uses there (78 of 87; the other nine are not there, see below)
 - [x] `patch.py rom/ffta2-jp.nds build/ffta2-jp.nds` builds, all three presets; USA and Europe builds unchanged byte for byte by each change
@@ -16,9 +16,10 @@
 - [x] Late save for Japan (`late_save.sh`, `to_late.sh`, `to_bazaar.sh` run as they are with `STATES=states/jp SAVES=saves/jp ROM=build/ffta2-jp.nds`)
 - [x] `vram_guard_all.sh` on Japan: silent on every state and menu walk, after the map art moved (below)
 - [x] Quest report and results walked by hand on Japan (below); law announcement, placement and the privilege list show in `solo_menus.sh`'s walk as they are
-- [ ] The clan line on the world map (ticket 57) for Japan: see below
-- [ ] A look in melonDS
-- [ ] Release: `make_patcher.REGIONS`, `make_release.py`, README's list of versions, `test_modpatch.py` cases
+- [x] The clan line on the world map (ticket 57) for Japan (third session)
+- [x] A look in melonDS: it showed a black screen from the start; found and fixed (third session)
+- [x] The screens the menu walk missed on Japan: law announcement, unit placement, quest report and results now come out of `solo_menus.sh` itself
+- [x] Release: `make_patcher.REGIONS`, `make_release.py`, README and setup guide, `test_modpatch.py` cases
 
 ## What was found (2026-12-06)
 
@@ -78,10 +79,51 @@ Not faults, Japan's own: no "B back" icon, no arrows on scroll bars, some hints 
 
 **Quest end.** The "battle won" flag is save data too: `p0212E736=810` on Japan (USA 0x0212D7F6). Japan's closing scene takes about 69 presses, not 65; its quest report is a speech bubble, its results window is laid out as USA's. `solo_menus.sh`'s `questreport` / `questresults` pictures therefore show a later moment on Japan (the script pokes USA's address there).
 
-**Not done for Japan: the clan line on the world map (ticket 57, built the same day).** It recognises the info screen's clan summary by a checksum of the sheet and cuts its pieces at USA's places; Japan's sheet has other tiles, so the line never shows there (nothing wrong shows either). To do with ticket 57 once the user has accepted it.
+**Was not done in this session (built in the third, below): the clan line on the world map (ticket 57, built the same day).** It recognises the info screen's clan summary by a checksum of the sheet and cuts its pieces at USA's places; Japan's sheet has other tiles, so the line never shows there (nothing wrong shows either). To do with ticket 57 once the user has accepted it.
 
 ## Notes
 
 - `emu.boot` needs the version's usual build at `build/ffta2-jp.nds` (`emu.mod_rom`); `solo.py` says only "a piece failed to run" when it is missing.
 - `work/unpacked-jp` is where the unpacked Japan ROM is (not `unpacked-jp/` at the top: only `unpacked/` is ignored by git).
 - Text: the mod's banner, panels and hints showed Japan's text without a fault in the first battle. Widths elsewhere (long names in lists, the bazaar, the overlay) not looked at.
+
+## Third session (2026-12-06): the queue pointer, melonDS, the clan line, the release
+
+**The sprite queue was never found in Japan, and melonDS stopped on it.** The Japan build showed a black screen in melonDS from the first second, while it ran in the test emulator. A melonDS savestate holds the CPU's registers: the game sat in the data abort handler, 22 frames into the boot, on a read of address 8 from `queue_widen`. The mod reads the queue through the game's own pointer, `*(*(sprite_queue_ptr))`. In USA the literal holds the address of the word that points to the queue; Japan's routines read one word further (`ldr r6, [r5, #4]` where USA's have `ldr r6, [r5]`), so the same read gave null there. The test emulator reads address 0 as memory (the code in ITCM), took that for an empty queue and went on, which is why two sessions saw nothing: `queue_widen` and `sprite_fix` simply never did anything in Japan. melonDS, as the console would, has no memory mapped there and stops. Fixed with `SPRITE_QUEUE` in `src/hook.c` (+4 under `REGION_JP`); noted in `docs/symbols.tsv`.
+
+With the queue found, two faults nobody had noticed went away, both seen beside USA's pictures: the weather mark on the world map floated outside its circle, and the bar of the law and objective announcements stopped short of the right edge (ticket 39's rule lives in `queue_widen`). The opening's scenes, both battles and all menus were walked again after it: 46 of 81 pictures of `solo_menus.sh` identical to before, the rest differing by those two and by animation phase.
+
+**Lesson, now in CLAUDE.md:** the test emulator does not stop on a read of unmapped memory. A Japan address taken from a literal needs the instruction that uses it read too, and a melonDS run.
+
+**melonDS** (headless gamescope, as the scripts' headers say; `build/t58/melon-jp.nds` is a copy of the build): `melon_capture.sh` (title), `melon_save.sh` with `saves/jp/late.sav` (world map with the clan line), `melon_battle.sh` (the whole opening by key presses into the first battle: banner, turn order, unit card, wide map). `melon_battle.sh`'s probe for the red objective box misses Japan's banner, so it presses to its limit and ends in the battle anyway. `states/jp/m_battle1.ml1` is the state it saved. `melon_state.py` has USA's addresses built in and was left alone.
+
+**The clan line.** Japan's clan summary is another picture: CP sits on the clan's ribbon at the top, Gil under the talents, and the talents stand around a chart (left, right, top, bottom, in USA's order), each level at the icon's lower right. Same design as USA's line (ADR 0023), with Japan's own cuts (`CLAN_CUT`), sheet sum (0x7C7FE3DC, the same cell), and colours: Japan's marks share colours with the ribbon they stand on, so what to keep is named by palette row and index (`CLAN_KEEP`) and not by colour. The auction's words are dark ink in a light halo on the sheet; they come out light with a dark edge, as the date is. Gil is cut without its coin so that a short number closes up to the left. The Main Menu button is narrower in Japan (175..258; USA's test wanted the right end at 262 or more), so the line never started: `CLAN_BTN_X1`. The compositor draws only the cells the pieces of a band lie in (`clan_cols`).
+- Japan's digits are 8 wide and its Gil mark longer, so with 8-digit Gil and 4-digit CP the date takes the second line on the Deck (the rule ticket 57 built for this; never seen in USA). It fits on one line on 16:9, and on the Deck with smaller numbers.
+- Shown on the region map and the map of Ivalice; gone in the Main Menu, System, Config, the town menu and under SELECT's overlay, back after each (`shots/t58/clanwalk/sheet.jpg`). 4:3 unchanged.
+
+**The walk.** `solo_menus.sh` reads the version from `ROM`: Japan has two more presses to the law announcement, seven more to unit placement, its own battle-won address and 72 presses to the quest report, with the results one press later. (My reading of "three screens the menu walk misses" in the earlier status line: these. The clan menu's six pictures still come out as other menus on Japan with the walk's 4-frame presses, as ticket 57 found for USA; they were looked at with 12-frame presses in the second session, `shots/t58/clan/`.)
+
+**Release.** `make_patcher.REGIONS` has `jp`; the patches are `ffta2-1screen-jp-<preset>.bps`. `make_release.py` first refused Japan's three: the mod moves the autoload list and keeps its first two entries, and in Japan those 19 bytes fell under the BPS encoder's 32-byte window and were stored as new bytes (USA's and Europe's are found by the window). `bps.make` takes a `window` now, and `make_release.py` makes a patch again with 8 when the check finds a stretch in it; USA's and Europe's patches are made as before. `test_modpatch.py` has `jp_deck` (same ROM as `patch.py`'s), `jp_as_usa` and `usa_as_jp` (both refused).
+
+## Checked (third session)
+
+- USA and Europe builds: same sha1 before and after every change to `src/hook.c` (d400d6b1…, 5b487a68…).
+- Japan: blob 28992 of 32768 bytes, variables 25000 + 5768 of 32768. Deck, 16:9 and 4:3 build.
+- `solo.py`: world map early and late, map of Ivalice, the menus around them; 16:9 (`preview/t58/final/jp169_late.png`); the road into the second battle press by press (`shots/t58/road/`); the opening from the name entry to the first battle (`shots/t58/opening2/sheet.jpg`).
+- `vram_guard_all.sh` on Japan with the final build: silent on every state; two lines in the menu walks, both the game's own writes after the mod has let go and both USA's too: GAME-WRITE CLAN when a battle begins (ticket 57), and GAME-WRITE HUDT at the end of the won battle (frame 7756; USA's own walk gives the same kind at frame 7106, with a GAME-WRITE MAPA). The won-battle walk had never run under the guard on Japan: before this session its write went to USA's address.
+- `make_release.py`: passed; nine patches and the patcher in `dist/release/`, no game bytes in any of them against the three ROMs, `ROM.txt` lists Japan (CRC32 765172F6).
+- `test_modpatch.py`: all passed, 19 lines (the patcher is the release's, copied to `dist/`).
+- `audit_repo.py --tree`: passed.
+
+## Left for the user
+
+- A look at http://localhost:8765/review/#t58: the first two pictures are faults and their fixes, the blue ones are USA beside Japan.
+- The date on a second line when the numbers are at their largest (Japan, Deck): fine, or should the top line be packed tighter?
+- Publishing: the release files are built in `dist/release/` but nothing is pushed or published. README and `docs/setup-guide.md` already say Japan works and name the `-jp` files, so they should go public together with the release, not before.
+- Nobody has played Japan on the Deck. The dispatcher's build is USA's; a Japan playthrough needs the user's own Japan ROM patched with `ffta2-1screen-jp-deck.bps`.
+
+## Left to do (not blocking)
+
+- `scripts/melon_state.py` for Japan states (blob address, heap literal and clean ROM are USA's there); `scripts/scion_quads.py` and `scripts/play_event.py` read the queue at USA's address.
+- `melon_battle.sh`'s probe pixel for Japan's banner.
+- The later battle maps (`to_battles.sh`) and the Scions were not run on Japan; text widths in long lists were not looked at one by one.

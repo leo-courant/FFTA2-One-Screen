@@ -524,6 +524,18 @@ static const u16 CLAN_KEY[] = {
 #define CLAN_INK    RGB15(0x38, 0x18, 0x18)
 #define CLAN_INK2   RGB15(0x48, 0x18, 0x10)
 #define CLAN_LIGHT  RGB15(0xD8, 0xD0, 0xC8)
+#ifdef REGION_JP
+/* Japan's sheet is another picture (ticket 58): its marks have the ribbon's own colours,
+   so the colours to keep are named by palette row and index (bit i = index i).  Row 0
+   is the text; 2 the auction's words (ink and halo); 5 the CP mark; 6 the Gil mark's
+   letters; 10 and 12 the talents' icons, without their corners; 18 and 19 the levels,
+   without the chart's yellow; 21 the number of CP; 22 that of Gil, its ink alone. */
+static const u16 CLAN_KEEP[32] = {
+    [0] = 0xFFFE, [2] = 0x0C00, [5] = 0x8100, [6] = 0x0002, [10] = 0xFFFC, [12] = 0xFFBE,
+    [18] = 0xBFFE, [19] = 0xFFFE, [21] = 0xFFFE, [22] = 0x0002,
+};
+static SMALL void clan_cols(int ty, int *lo, int *hi);
+#endif
 
 static SMALL const u8 *ov_row(int r)
 {
@@ -538,6 +550,20 @@ static SMALL const u8 *ov_row(int r)
         if (seen[i] == c)
             continue;
         seen[i] = c;
+#ifdef REGION_JP
+        if (clan_on) {
+            if (!((CLAN_KEEP[r] >> i) & 1)) {
+                map[i] = 0;
+                continue;
+            }
+            if (r == 6)                         /* the Gil mark's brown letters: the panel's tan */
+                c = CLAN_KEY[1] | 0x8000;
+            if (r == 2)                         /* the auction's words as the date is: light, dark around */
+                c = (i == 10 ? CLAN_LIGHT : CLAN_INK) | 0x8000;
+            if (c == (CLAN_INK2 | 0x8000))      /* Gil's ink */
+                c = CLAN_LIGHT | 0x8000;
+        }
+#else
         if (clan_on) {
             u32 k = 0;
             while (k < sizeof CLAN_KEY / sizeof *CLAN_KEY && (CLAN_KEY[k] | 0x8000) != c)
@@ -551,6 +577,7 @@ static SMALL const u8 *ov_row(int r)
             if (c == (RGB15(0x68, 0x30, 0x28) | 0x8000))    /* the CP mark's brown letters: the panel's tan */
                 c = CLAN_KEY[1] | 0x8000;
         }
+#endif
         int j = 1;
         while (j < ov_ncol && OV_COL[j] != c)
             j++;
@@ -720,7 +747,14 @@ static int ov_compose(int ty)
                the talents' icons, at x 160..179: no more is drawn (the sheet's blinking
                dots would bring new colours with every blink, and the line is up for
                as long as the map is: it must cost the game next to nothing) */
+#ifdef REGION_JP                                /* there, the cells the pieces of this band lie in */
+            int tx = 0, tx_end = 32;
+            if (clan_on)
+                clan_cols(ty, &tx, &tx_end);
+            for (; tx < tx_end; tx++) {
+#else
             for (int tx = clan_on ? (ty < 17 ? 20 : 5) : 0; tx < (clan_on && ty < 17 ? 23 : 32); tx++) {
+#endif
                 u16 e = map[tx];
                 const u32 *t = chr + (e & 0x3FF) * 8;
                 const u8 *rm = 0;
@@ -1166,16 +1200,39 @@ static SMALL int tex_free(u32 lo, u32 hi)
 #define CLAN_LCDC   ((u32 *)(0x06860000 + CLAN_TEX - 0x40000))   /* bank D is texture 0x40000-0x5FFFF */
 /* the sheet's BG0 picture, known by the tile under the Gil mark (cell 19, 30: the sum of
    its eight words; the same in the USA and Europe versions) */
+#ifdef REGION_JP
+#define CLAN_SHEET  0x7C7FE3DC
+#define CLAN_BAND0  3                       /* CP is at the top there */
+#define CLAN_TAL_X  50                      /* the talents' corner: a level sticks out 8 right of its icon */
+#define CLAN_TAL_DX 24
+#define CLAN_BTN_X1 256                     /* its Main Menu button is 175..258 x 0..20 */
+#else
+#define CLAN_BTN_X1 262
 #define CLAN_SHEET  0x31A65A61
+#define CLAN_BAND0  4                       /* the pieces lie in rows 39 to 189 */
+#define CLAN_TAL_X  48
+#define CLAN_TAL_DX 21
+#endif
 /* where each piece is on the info screen, its size, and its place in the texture
    (across: multiples of 4, the pieces are copied a word at a time) */
 static const struct clan_cut { u8 sx, sy, w, h, ax, ay; } CLAN_CUT[8] = {
+#ifdef REGION_JP
+    /* Japan's sheet (ticket 58): CP on the clan's ribbon at the top, Gil under the
+       talents, which stand around a chart: left, right, top, bottom, in USA's order */
+    { 48, 163, 96, 13, 96, 0 },             /* 0 the date */
+    { 40, 177, 148, 11, 96, 13 },           /* 1 the auction's days */
+    { 80, 27, 48, 10, 192, 0 },             /* 2 CP */
+    { 168, 154, 88, 12, 0, 22 },            /* 3 Gil, without its coin (the number closes up to the left) */
+    { 152, 88, 24, 22, 0, 0 }, { 232, 88, 24, 22, 24, 0 },      /* 4-7 the talents: icon and level */
+    { 192, 48, 24, 22, 48, 0 }, { 192, 128, 24, 22, 72, 0 },
+#else
     { 40, 162, 104, 14, 80, 0 },            /* 0 the date */
     { 52, 177, 128, 13, 80, 14 },           /* 1 the auction's days */
     { 200, 141, 52, 12, 184, 0 },           /* 2 CP */
     { 172, 155, 80, 12, 0, 24 },            /* 3 Gil */
     { 160, 39, 20, 24, 0, 0 }, { 160, 63, 20, 24, 20, 0 },      /* 4-7 the talents: icon and level */
     { 160, 87, 20, 24, 40, 0 }, { 160, 111, 20, 24, 60, 0 },
+#endif
 };
 /* first and last word across with anything in it, for the four pieces of text
    (a number is as wide as its digits): as last measured, and being measured */
@@ -1183,6 +1240,22 @@ static u8 clan_lo[4], clan_hi[4], clan_acc_lo[4], clan_acc_hi[4];
 static u8 clan_ready, clan_band_no;
 static u32 clan_sum[24];                    /* what each band's pieces held when last written */
 static u32 clan_btn;                        /* the frame the Main Menu button was last drawn in */
+
+#ifdef REGION_JP
+static SMALL void clan_cols(int ty, int *lo, int *hi)
+{
+    int a = 32, b = 0;
+    for (int i = 0; i < 8; i++) {
+        const struct clan_cut *c = &CLAN_CUT[i];
+        if (c->sy >= ty * 8 + 8 || c->sy + c->h <= ty * 8)
+            continue;
+        if (c->sx >> 3 < a) a = c->sx >> 3;
+        if ((c->sx + c->w + 7) >> 3 > b) b = (c->sx + c->w + 7) >> 3;
+    }
+    *lo = a;
+    *hi = b;
+}
+#endif
 
 static SMALL int clan_free(void)
 {
@@ -1270,7 +1343,7 @@ static SMALL void clan_frame(void)
     ov_rows_ok = 0;
     for (int n = 0; n < CLAN_BANDS_PER_FRAME; n++) {
         if (clan_band_no == 24) {
-            clan_band_no = 4;               /* the pieces lie in rows 39 to 189 */
+            clan_band_no = CLAN_BAND0;
             for (int i = 0; i < 4; i++) {
                 clan_acc_lo[i] = 255;
                 clan_acc_hi[i] = 0;
@@ -1340,7 +1413,7 @@ static SMALL void clan_draw(void)
     }
     /* the talents, two by two in the corner right of the description box */
     for (int i = 0; i < 4; i++)
-        clan_piece(4 + i, screen_w - 48 + 21 * (i & 1), screen_h - 50 + 24 * (i >> 1));
+        clan_piece(4 + i, screen_w - CLAN_TAL_X + CLAN_TAL_DX * (i & 1), screen_h - 50 + 24 * (i >> 1));
     hold_layer = 0;
     hud_end();
 }
@@ -2649,9 +2722,20 @@ static int sdiv(int a, int b)
     return neg ? -(int)q : (int)q;
 }
 
+/* The sprite queue, through the game's own pointer to it.  Japan keeps that pointer one
+   word further on in its variables (its routines read [base, #4] where USA's read [base]).
+   Read at +0 it is null: the test emulator then reads the code at address 0 as an empty
+   queue and nothing is widened, while melonDS, as the console would, stops the game on the
+   read of address 8, 22 frames into the boot (ticket 58). */
+#ifdef REGION_JP
+#define SPRITE_QUEUE (*(int **)(*(u32 *)GA(0x01FFCF3C) + 4))
+#else
+#define SPRITE_QUEUE (*(int **)(*(u32 *)GA(0x01FFCF3C)))
+#endif
+
 SMALL void sprite_fix(void)
 {
-    int **queue = *(int ***)(*(u32 *)GA(0x01FFCF3C));   /* the routine's own pointer to the queue */
+    int **queue = (int **)SPRITE_QUEUE;             /* the routine's own pointer to the queue */
     int *e = (int *)((char *)queue[2] - 0xA0);      /* the entry just added */
     if (e == sprite_last || wide_x == 4096 || BATTLE_OBJ)
         return;
@@ -2827,7 +2911,7 @@ static SMALL void tall_widen(int *q)
 
 SMALL void queue_widen(void)
 {
-    int *q = *(int **)(*(u32 *)GA(0x01FFCF3C));
+    int *q = SPRITE_QUEUE;
 #ifndef WIDEN_OFF
 #define WIDEN_OFF 0
 #endif
@@ -3046,6 +3130,8 @@ static short inherit_dx[5], inherit_dy[5];
 static u32 abil_frame;
 static void *abil_obj;     /* the list's panel, once recognised: it loses pieces while slid out */
 static u8 abil_tree, cur_depth, cur_highlight, bz_holder;
+/* set while drawing the tree of a battle info card that is zoomed (ticket 60) */
+static u8 card_zoom;
 /* set while drawing the tree of a root object that reaches past the 4:3 picture
    on all four sides (last frame's box): a board the game scrolls, such as the map
    of Ivalice.  Its pieces beyond the picture are real picture, not parked. */
@@ -3149,6 +3235,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         bz_holder = bazaar_rows && x == 128 && y == 96;    /* see bz_place */
         abil_tree = 0;
         tree_big = e->box[0] < 0 && e->box[1] < 0 && e->box[2] > 256 && e->box[3] > 192;
+        card_zoom = 0;
     }
     cur_depth = (u8)depth;
     cur_highlight = 0;
@@ -3170,7 +3257,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     /* the world map's Main Menu button (180..271 x -2..18): up while the player roams
        the map, gone in every menu opened from it (ticket 57) */
     /* (72 wide or more: the B button the menus show in the same corner is half that) */
-    if (!depth && !bare && e->box[1] <= 0 && e->box[3] <= 20 && e->box[0] >= 160 && e->box[2] >= 262 &&
+    if (!depth && !bare && e->box[1] <= 0 && e->box[3] <= 20 && e->box[0] >= 160 && e->box[2] >= CLAN_BTN_X1 &&
         e->box[2] - e->box[0] >= 72)
         clan_btn = frame_no;
     if (depth && abil_tree)             /* the list's cell is the one object about a column wide */
@@ -3334,8 +3421,10 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
            box are as small.  At the bottom only: the results' EXP panels are as small.
            40 high or more: the Gil box of a menu opened in battle is lower. */
         /* (no test for the wide screen: on 4:3 nothing is slid, so nothing is listed here) */
-        if (ZOOM_K != 4096 && in_battle && !depth && r->y0 >= 140 && r->y1 - r->y0 >= 40 && r->x1 - r->x0 <= 132)
+        if (ZOOM_K != 4096 && in_battle && !depth && r->y0 >= 140 && r->y1 - r->y0 >= 40 && r->x1 - r->x0 <= 132) {
             rect_zoom(moved_count - 1);
+            card_zoom = 1;
+        }
     }
     if (!bare)
         stage_check(e->box[0] + shift, e->box[1] + dy, e->box[2] + shift, e->box[3] + dy, 1);
@@ -3572,6 +3661,25 @@ SMALL int layout_piece(short *piece, short *scratch, int obj_y)
     if (ay < e->acc_box[1]) e->acc_box[1] = (short)ay;
     if (ax + w > e->acc_box[2]) e->acc_box[2] = (short)(ax + w);
     if (ay + h > e->acc_box[3]) e->acc_box[3] = (short)(ay + h);
+#if ZOOM_K != 4096
+    /* On a zoomed card the pieces' positions stay whole pixels while their sizes
+       scale exactly, so two pieces side by side can end up to a pixel apart, and
+       the ground shows through between them: the target's card, its left end (25
+       wide at x 2) and its band (at x 27) 1/8 pixel apart at 7/8, a thin line at
+       melonDS's raised resolution (ticket 60).  The band is a strip of the art
+       stretched sideways (2 texels drawn 103 wide), the same in every column, so it
+       is drawn a pixel wider on each side: the end piece, drawn after it, lies over
+       the overlap. */
+    if (card_zoom) {
+        int du = ((int *)scratch)[6] - ((int *)scratch)[0];
+        if (du < 0)
+            du = -du;
+        if ((du >> 12) * 2 < w) {
+            scratch[16] = scratch[22] = (short)(w + 2);
+            return x - 1;
+        }
+    }
+#endif
     /* The game parks some pieces just outside the 4:3 picture (the list cursor
        of a full-width list).  On an object that was slid outward they leave the
        wide picture too; on one that stayed put they would show in the side

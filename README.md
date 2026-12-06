@@ -1,7 +1,7 @@
 # FFTA2 One Screen
 
-A mod for *Final Fantasy Tactics A2: Grimoire of the Rift* (Nintendo DS, US and European
-versions) that puts the whole game on one big screen, for playing in an emulator on a PC, a
+A mod for *Final Fantasy Tactics A2: Grimoire of the Rift* (Nintendo DS, US, European
+and Japanese versions) that puts the whole game on one big screen, for playing in an emulator on a PC, a
 handheld like the Steam Deck, or a phone. **[How to use it](#how-to-use)**.
 
 ![Before and after: the DS's two screens on the left, the same battle on one wide screen with this mod on the right](docs/pictures/battle.png)
@@ -63,7 +63,7 @@ screen.
 **What you need:**
 
 - **Your game as a file.** A DS game copied from your own cartridge is one file ending in
-  `.nds` (people call it a **ROM**). It must be the US or European version, unchanged. This
+  `.nds` (people call it a **ROM**). It must be the US, European or Japanese version, unchanged. This
   project can't give you one.
 - **A DS emulator**, the app that plays the game. [melonDS](https://melonds.kuribo64.net/) is the
   one tested with the mod. It's free on Windows, Mac, Linux and Android; on Linux (and the
@@ -96,8 +96,8 @@ screen, so the patch has to match the screen's shape. Take one file from the
 
 - **Not sure of your shape?** Look up your screen's resolution and divide the first number by
   the second. About 1.6 is 16:10. About 1.78 or more is 16:9.
-- **European game?** Take the same file with `-eu` in its name, such as
-  `ffta2-1screen-eu-deck.bps`.
+- **European or Japanese game?** Take the same file with `-eu` or `-jp` in its name, such as
+  `ffta2-1screen-eu-deck.bps` or `ffta2-1screen-jp-deck.bps`.
 
 **b. Apply it.**
 
@@ -108,8 +108,8 @@ screen, so the patch has to match the screen's shape. Take one file from the
    it, for example to `ffta2-1screen.nds`.
 
 **Check it worked:** the patcher shows no error. If it says the **checksum** doesn't match, your
-game file isn't the one this patch expects. Try the other region's file (with or without `-eu`).
-If both fail, see [Troubleshooting](#troubleshooting).
+game file isn't the one this patch expects. Try another region's file (with `-eu`, with `-jp`, or with neither).
+If all three fail, see [Troubleshooting](#troubleshooting).
 
 Keep your original game file. You'll need it for updates, or to try a different shape.
 
@@ -174,7 +174,7 @@ Open the new `.nds` file in your emulator. You play with the game's normal butto
 
 | Problem | Fix |
 | --- | --- |
-| The patcher says the checksum doesn't match | Try the other region's patch (with or without `-eu`). If both fail, your game file is a different version, trimmed, or already modded. [Which game files work](#which-game-files-work) lists the exact ones. For a game file with another mod in it, see [With other mods](#with-other-mods). |
+| The patcher says the checksum doesn't match | Try another region's patch (with `-eu`, with `-jp`, or with neither). If all three fail, your game file is a different version, trimmed, or already modded. [Which game files work](#which-game-files-work) lists the exact ones. For a game file with another mod in it, see [With other mods](#with-other-mods). |
 | You still see two screens | Set the layout to bottom screen only (step 2). |
 | The picture is squeezed, with black bars at the sides | Set the aspect ratio to stretch, and turn integer scaling off (step 2). Check that the patch matches your screen's shape (step 1). |
 | The picture looks blurry or shaky | Raise the internal 3D resolution (step 2). |
@@ -189,13 +189,11 @@ Open the new `.nds` file in your emulator. You play with the game's normal butto
 The patches work only on these exact game files. A tool that shows a file's **CRC32** or
 **SHA-1** (many file managers and 7-Zip can) tells you which one you have.
 
-| | US (`A6FE`) | Europe (`A6FP`) |
-| --- | --- | --- |
-| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
-| CRC32 | `5826b0b0` | `adb2d534` |
-| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` |
-
-The Japanese version doesn't work yet.
+| | US (`A6FE`) | Europe (`A6FP`) | Japan (`A6FJ`) |
+| --- | --- | --- | --- |
+| Size | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) | 134,217,728 bytes (128 MiB) |
+| CRC32 | `5826b0b0` | `adb2d534` | `765172f6` |
+| SHA-1 | `7ec7646c527be6af87e3c7ab0ed454f952842001` | `09a4a90eb05d187e7cd896497866d58da36353b0` | `2b640ad9c7e6c5945bd93c2d9b24b657acfda1bc` |
 
 [The setup guide](docs/setup-guide.md) explains each shape in detail, and how to make a patch
 for a screen size that isn't listed.

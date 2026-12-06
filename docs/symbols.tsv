@@ -14,7 +14,7 @@ address	kind	name	note
 0x0201e274	site	swap_stub	call to the swap-buffers routine; banner and turn-order quads are issued here
 0x01ffb51c	func	swap_buffers	itcm; the game's swap-buffers routine
 0x01ff8628	func	sprite_list_send	itcm; sends prebuilt sprite command lists (units, weather icon), positions baked in
-0x01ffcf3c	data	sprite_queue_ptr	pointer to the sprite queue filled by sprite_queue_add
+0x01ffcf3c	data	sprite_queue_ptr	pointer to the sprite queue filled by sprite_queue_add: a literal holding the address (0x027E1070, DTCM) of the word that points to the queue { start, room, end }. Japan's literal (0x01FFC788) holds 0x01FFF5E0 and the queue's word is the next one, 0x01FFF5E4: its routines read [base, #4] (SPRITE_QUEUE in hook.c, ticket 58)
 0x0204b514	site	text_line_stub	text line placement hook
 0x0204d4a4	site	label_y_site	`ldrsh r1, [r9, #6]`, a label's y read for its draw (the label: x, y shorts at +4, +6; text at +0xC); label_y_stub moves a label on a frame piece pushed to the top edge (ticket 52)
 0x0204d4b4	site	text_draw_site	text drawn relative to its object's matrix (follows moved panels by itself)
@@ -172,3 +172,5 @@ address	kind	name	note
 0x0204cd80	func	text_line_y_of	y of the text line with id r0 (list head via the word at 0x0204CDB0); only caller choice_marks_draw
 0x02126000	data	game_frame_count	counts the game's frames (one per ui_draw_pass); with the vblank count 0x023FFC3C (BIOS area, not in the decompile) between two savestates it gives the frame rate on any emulator (ticket 50)
 0x0213e0c8	data	auction_state	overlay 4 (auction): +8 points to the auction's state; there a pointer at +0xA18 (Japan +0xA1C) is set while the bidding field is up, through every stage. Literal words holding this address at 0x0213A1DC and 0x0213DC24. Japan's signal that bids are being placed: its overlay never moves the 3D engine (ticket 58)
+0x020dd6f8	func	battle_card_update	fills a battle info card (the unit panel) when it opens or changes; its gauge, piece region 2 (actor) or 3 (target) of the card texture, is filled to unit byte +0xC percent (unit_stat 0x35) (ticket 60)
+0x020b5278	func	unit_stat	(unit, N) a unit's stat N, 0x2B..0x4A, by a jump table; 0x35 = byte +0xC, the battle card's gauge (ticket 60)

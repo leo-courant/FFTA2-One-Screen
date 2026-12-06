@@ -6,6 +6,13 @@
 # *_ov = with the SELECT overlay up, *_info = with the game's Item Info panel up.
 P=.venv/bin/python; O=${O:-shots/solo}; ST=${STATES:-states}; mkdir -p $O      # STATES=states/eu ROM=build/ffta2-eu.nds: another version
 D="DOWN,w15"
+# what differs in Japan (ticket 58): two more presses to the law announcement and seven more to
+# unit placement; the "battle won" flag 0xF40 higher (regions.py save_shift), seven more presses after it, and the
+# results window one press after the report, not two
+case $($P -c "import sys; sys.path.insert(0, 'scripts'); import regions; print(regions.region_of('${ROM:-build/ffta2-1screen.nds}'))") in
+    jp) LAW=41; PLACE=26; PRIV=9; WON=0212E736; REPORT=72; RESULTS=A,w100 ;;
+    *)  LAW=39; PLACE=21; PRIV=16; WON=0212D7F6; REPORT=65; RESULTS=A,w100,A,w90 ;;
+esac
 rep() { n=$1; s=""; while [ $n -gt 0 ]; do s="$s,$2"; n=$((n-1)); done; echo "$s"; }
 # RAW=1: plain play.py captures, both screens at DS resolution (the 4:3 preset and the
 # unmodified game, ticket 02: ROM=rom/ffta2.nds gives the reference)
@@ -27,12 +34,12 @@ walk s_worldmap "A,w60,DOWN,w20,A,w150,A,w90,A,w90,A,w90,A,w90,sshopmenu,A,w120,
 # announcement before press 39, unit placement before 60), then the privilege list.
 # lawintro: the judge in the circle fades out and back every 31 frames, as in the
 # unmodified game, so an empty circle there is a moment of the loop (ticket 35)
-walk s_worldmap "DOWN12,w60,DOWN12,w60,LEFT12,w60,LEFT12,w60,UP12,w60,RIGHT12,w60,squest,A12,w150$(rep 39 A,w80),slawintro$(rep 21 A,w80),splace$(rep 16 A,w80),B,w30,B,w30,X8,w60,UP,w20,A,w240,sprivpick" &
+walk s_worldmap "DOWN12,w60,DOWN12,w60,LEFT12,w60,LEFT12,w60,UP12,w60,RIGHT12,w60,squest,A12,w150$(rep $LAW A,w80),slawintro$(rep $PLACE A,w80),splace$(rep $PRIV A,w80),B,w30,B,w30,X8,w60,UP,w20,A,w240,sprivpick" &
 walk s_battle2 "w10,sbattle,$D,A,w60,saction,A,w60,starget,UP,w30,A,w60,sforecast,B,w40,B,w40,B,w40,UP,w15,Y,w60,shelp,B,w40,X,w60,sbmenu,A,w90,slaw,B,w90,B,w60,Y,w90,sunitinfo,SELECT,w90,sunitinfo_ov,SELECT,w40,$D,A,w120,sabil,DOWN,w40,sabil2,SELECT,w90,sabil_ov,SELECT,w40,B,w90,$D,A,w120,sstatus" &
 # battle 2 won (the game's "battle won" flag 0x61B, ticket 40), then through the closing
 # scenes to the Quest Report on the region map (ticket 47) and the quest results window
 # (ticket 49)
-walk s_battle2 "w10,p0212D7F6=810,$D,$D,A,w40$(rep 65 A,w100),squestreport,A,w100,A,w90,squestresults" &
+walk s_battle2 "w10,p$WON=810,$D,$D,A,w40$(rep $REPORT A,w100),squestreport,$RESULTS,squestresults" &
 # View Abilities: the game's own ability list, opened with A on a category (six abilities
 # with a scroll bar; the black mage's three)
 walk s_battle2 "w10,B,w40,B,w40,B,w40,UP,w15,Y,w90,$D,A,w120,$D,w40,A,w120,sabil_items_list,RIGHT,w40,DOWN,w40,sabil_items_list2" &

@@ -5,8 +5,8 @@ of every version of the game and display preset built in, as one Python file tha
 usage: make_patcher.py [OUT.py]        (default dist/ffta2-1screen-patcher.py; about 30 s)
 
 It compiles each preset for each version of the game with scripts/patch.py (which needs
-the clean ROMs, rom/ffta2.nds and rom/ffta2-eu.nds, to check the result applies), then
-checks the patcher for bytes of either game with scripts/check_no_game_bytes.py.  The file holds the mod's code and hashes only.
+the clean ROMs, rom/ffta2.nds, rom/ffta2-eu.nds and rom/ffta2-jp.nds, to check the result applies), then
+checks the patcher for bytes of any of the games with scripts/check_no_game_bytes.py.  The file holds the mod's code and hashes only.
 """
 import json
 import os
@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 import regions                                      # noqa: E402
 
 PRESETS = ["deck", "16x9", "4x3"]
-REGIONS = ["us", "eu"]                 # the versions a release is built for (ticket 44)
+REGIONS = ["us", "eu", "jp"]           # the versions a release is built for (tickets 44, 58)
 MARK = re.compile(r"^MODS = \{\}.*$", re.M)   # the whole line, comment included
 
 

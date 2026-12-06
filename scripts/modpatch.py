@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the FFTA2 single-screen mod to a Final Fantasy Tactics A2 ROM (USA or Europe; the
+"""Apply the FFTA2 single-screen mod to a Final Fantasy Tactics A2 ROM (USA, Europe or Japan; the
 ROM's game code picks the version, ticket 44), clean or already changed by another mod
 (ticket 27).  Python 3 standard library only: no compiler.
 

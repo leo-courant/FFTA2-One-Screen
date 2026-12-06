@@ -42,7 +42,7 @@ For each ticket the board lists as ready, lowest number first:
 > Work on ticket [NN]: `[path]`. Read it whole, then build it as CLAUDE.md describes. You are one of several agents in this working tree: commit only your own files, by name.
 > The user is not reachable from where you are; the dispatcher is. [If the board says "ask the user before building": Build the previews only, then stop and return the question with the preview links.] If you need a decision that the ticket and the spec leave open, stop and return the question.
 > Leave the Deck alone: the dispatcher sends one build for all tickets.
-> The user reviews screenshots only: for anything they must look at, add (caption, before, after) pairs to `PAIRS` in `scripts/review_page.py` and run it; it makes one picture per pair with BEFORE and AFTER written on it, at http://localhost:8765/review/#t[NN].
+> The user reviews screenshots only: for anything they must look at, add (caption, before, after) pairs to `PAIRS` in `scripts/review_page.py` and run it; it makes one picture per pair with BEFORE and AFTER written on it, at http://localhost:8766/review/#t[NN].
 > Finish by recording findings, checks and preview links in the ticket, committing, and setting the ticket's Status to `built (<date>), waiting for the user's look` (or `done (<date>)` when there is nothing for the user to look at). If you could not finish, leave Status `in progress` and write what is left under "Left to do".
 > Return: the Status line you wrote, the commit, what the user should look at and where in the game, and any question.
 
@@ -66,6 +66,6 @@ Reached when the board lists nothing as ready and no agent is running.
 2. Give the user the review queue, one entry per ticket the board lists under "Waiting for the user", build-lane tickets of this run first:
    - number and title
    - what to look at and where in the game (from the agent's return or the ticket)
-   - the before-and-after pictures as a clickable link (http://localhost:8765/review/#tNN, from `scripts/review_page.py`)
+   - the before-and-after pictures as a clickable link (http://localhost:8766/review/#tNN, from `scripts/review_page.py`)
    - the question, if the ticket waits for a decision
 3. End with the board's last line (`N of M done`) and stop. The user's reply starts the next round at step 1.

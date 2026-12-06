@@ -72,11 +72,17 @@ The same again with `STATES=states/jp SAVES=saves/jp ROM=build/ffta2-jp.nds`. Wh
 - `to_saves.sh` has Japan's own inputs for the tutorial battle and the scenes up to the first world map (it reads the
   version from `ROM`); the states before it (`t_title.dst` to `p_battle.dst`) were made by hand with `to_battle.sh`'s inputs.
 - The save data in memory sits 0xF40 higher than USA's, with the same layout (`save_shift` in `scripts/regions.py`).
-  `cheat_save.py` adds it by itself; a `p...` write in a walk needs it by hand, and `solo_menus.sh`'s battle-won
-  write is USA's (Japan: `p0212E736=810`, and about 69 presses to the quest report).
+  `cheat_save.py` adds it by itself; a `p...` write in a walk needs it by hand. `solo_menus.sh` has Japan's
+  battle-won write (`p0212E736=810`) and Japan's press counts on the road into the second battle and to the
+  quest report.
 - Japan's auction has one more step (the token shop), so `to_late.sh`'s `l_auction_*` states are one step earlier
   than their names say.
 - The save file is 32 KB (USA and Europe: 64 KB).
+- melonDS: `scripts/melon_capture.sh` (title), `scripts/melon_save.sh` with `saves/jp/late.sav` (world map) and
+  `scripts/melon_battle.sh` (the opening up to the first battle; its red-box probe misses Japan's banner, so it
+  presses on to its limit, 1400, which ends in the first battle all the same) run on the Japan build as they are,
+  inside headless gamescope. `states/jp/m_battle1.ml1` is the state that run saved; `scripts/melon_state.py`
+  itself still has USA's addresses built in and does not take Japan states yet.
 
 ## Seeing the mod's screen: `scripts/solo.py`
 

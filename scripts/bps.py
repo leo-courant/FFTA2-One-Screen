@@ -17,7 +17,10 @@ import sys
 import zlib
 
 SOURCE_READ, TARGET_READ, SOURCE_COPY, TARGET_COPY = range(4)
-WINDOW = 32          # source stretches are indexed every WINDOW bytes, by their next WINDOW bytes
+WINDOW = 32          # source stretches are indexed every WINDOW bytes, by their next WINDOW bytes:
+                     # a moved stretch of 2 * WINDOW - 1 bytes or more is always found, a shorter one
+                     # only if it holds a whole indexed window (make's `window`: 8 finds every
+                     # stretch scripts/check_no_game_bytes.py counts, 16 bytes and up)
 MARGIN = 1 << 20     # how far around the changed parts the source is searched for moved bytes
 MIN_RUN = 8          # a run of one byte value at least this long becomes a TargetCopy
 
@@ -55,8 +58,9 @@ def _changed(src, tgt):
     return out
 
 
-def make(src, tgt):
+def make(src, tgt, window=WINDOW):
     """BPS patch turning `src` into `tgt`; stores as new bytes only what `src` lacks."""
+    WINDOW = window
     src, tgt = bytes(src), bytes(tgt)
     spans = _changed(src, tgt)
     index = {}                                  # WINDOW bytes of the source -> where they start

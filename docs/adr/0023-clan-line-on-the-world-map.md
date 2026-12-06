@@ -12,5 +12,6 @@ On the world map the info screen holds the clan summary. In the mod it was only 
 - The line shares the overlay's palette and tables, so it stops while SELECT's overlay is up and is built afresh after (about ten frames).
 - Only the pieces' own columns of the sheet are composited, and a band is written again only when its pieces changed. The sheet's blinking dots would otherwise bring new colours and writes with every blink, and melonDS slows down when texture memory is written every frame (ADR 0015).
 - The key colours and the sheet's signature (a sum of the tile under the Gil mark) are the USA and Europe sheet's. A version with another sheet shows no line, not a wrong one.
+- Japan's sheet is another picture (ticket 58): the same line from its own cuts and signature. Its marks share colours with the ribbon they stand on, so there the colours to keep are named by palette row and index, not listed by colour, and the auction's words (dark in a light halo on the sheet) are turned light with a dark edge. Its numbers are wider: with the largest values the date takes the second line on the Deck.
 - With the largest values (8-digit Gil, 4-digit CP) the top line just fits. If the date would reach the region's name it drops to a second line, right-aligned.
 - The 4:3 preset has no room and stays as it was.

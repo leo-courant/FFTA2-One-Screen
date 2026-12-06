@@ -2,12 +2,15 @@
 """Build the review page: one picture per fix, BEFORE on the left and AFTER on the right.
 
     .venv/bin/python scripts/review_page.py        -> preview/review/index.html
-                                                      (http://localhost:8765/review/)
+                                                      (http://localhost:8766/review/)
 
 Each pair becomes one PNG with the two words burnt into it, so a picture
 can't be mistaken for the other when it is looked at by itself.  Add a
 ticket's pairs to PAIRS when it is built; paths are relative to the repo.
 A pair is (caption, before, after) or (caption, before, after, crop box).
+A fifth item, (left word, right word), replaces BEFORE and AFTER where the two pictures
+are not a fault and its fix (ticket 58: the USA version beside the Japan one); the bands
+are then blue, and the caption says what is compared.
 """
 import html
 import os
@@ -18,9 +21,49 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "preview", "review")
 DECK = "shots/deck/"
+T58 = "preview/t58/final/"
+UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (60, "Thin line through the target's card", "Battle: choose an action and a target; the target's card, bottom right", [
+        ("Deck size (melonDS 8x), close up. Test battle with the card one pixel left of where it usually lands here "
+         "(the place your tomato's card was): the line, then none", "preview/t60/deck_before.png", "preview/t60/deck_after.png",
+         (840, 600, 1280, 800)),
+        ("Same, the whole screen", "preview/t60/deck_before.png", "preview/t60/deck_after.png"),
+        ("Deck size, the card four pixels further right: the line in another place, then none",
+         "preview/t60/deck2_before.png", "preview/t60/deck2_after.png", (840, 600, 1280, 800)),
+        ("16:9 (1920x1080), the card where the game puts it: the line, then none", "preview/t60/16x9_before.png",
+         "preview/t60/16x9_after.png", (1260, 900, 1920, 1080)),
+        ("Test emulator (scripts/solo.py), the forecast of the second battle: the gap shows there too, as a wider line",
+         "preview/t60/solo_forecast_before.png", "preview/t60/solo_forecast_after.png", (840, 600, 1280, 800)),
+        ("Same, another battle (story quest 3), whole screen", "preview/t60/solo_bq3_before.png", "preview/t60/solo_bq3_after.png"),
+    ]),
+    (58, "Japan version", "The Japanese game, from the title on (blue bands: USA beside Japan, to compare the layout)", [
+        ("Law announcement, Japan: the bar stopped short of the right edge", T58 + "law_before.png", T58 + "law_after.png"),
+        ("World map, Japan: the weather mark floated outside its circle (top left)", T58 + "camoa_before.png", T58 + "camoa_after.png"),
+        ("World map with the clan line, early save", T58 + "us_early.png", T58 + "s_worldmap.png", None, UJ),
+        ("World map, late save with the largest numbers: Japan's line is wider, so its date goes to a second line",
+         T58 + "us_late.png", T58 + "l_worldmap.png", None, UJ),
+        ("Map of Ivalice", T58 + "us_ivalice.png", T58 + "l_ivalice.png", None, UJ),
+        ("Japan in melonDS (it showed a black screen there before this session): first battle, world map",
+         T58 + "melon_battle1.png", T58 + "melon_worldmap.png", None, ("JAPAN, MELONDS", "JAPAN, MELONDS")),
+        ("Battle", T58 + "us_battle.png", T58 + "jp_battle.png", None, UJ),
+        ("Forecast", T58 + "us_forecast.png", T58 + "jp_forecast.png", None, UJ),
+        ("Law panel", T58 + "us_law.png", T58 + "jp_law.png", None, UJ),
+        ("Unit placement", T58 + "us_place.png", T58 + "jp_place.png", None, UJ),
+        ("Unit menu", T58 + "us_unitmenu.png", T58 + "jp_unitmenu.png", None, UJ),
+        ("Change Jobs", T58 + "us_jobs.png", T58 + "jp_jobs.png", None, UJ),
+        ("View Abilities list", T58 + "us_abil_items_list.png", T58 + "jp_abil_items_list.png", None, UJ),
+        ("Shop: buy", T58 + "us_buy.png", T58 + "jp_buy.png", None, UJ),
+        ("Equipment list", T58 + "us_equip_list.png", T58 + "jp_equip_list.png", None, UJ),
+        ("Pub", T58 + "us_pub.png", T58 + "jp_pub.png", None, UJ),
+        ("Clan trials", T58 + "us_late_trials.png", T58 + "jp_late_trials.png", None, UJ),
+        ("Quest roster", T58 + "us_late_roster.png", T58 + "jp_late_roster.png", None, UJ),
+        ("Bazaar", T58 + "us_late_bazaar.png", T58 + "jp_late_bazaar.png", None, UJ),
+        ("Quest report and results, Japan (its report is a speech bubble)", T58 + "questreport.png", T58 + "questresults.png",
+         None, ("JAPAN", "JAPAN")),
+    ]),
     (59, "Dialogue choice: cursor and marks on the text", "A clan trial, after picking the title (any dialogue with a choice)", [
         ("First option selected (the moment of your screenshot)", "preview/t59/before_1.png", "preview/t59/after_1.png"),
         ("Second option selected", "preview/t59/before_2.png", "preview/t59/after_2.png"),
@@ -104,13 +147,15 @@ def side(path, crop):
     return im
 
 
-def pair_png(before, after, crop, dest):
+def pair_png(before, after, crop, dest, words=None):
     a, b = side(before, crop), side(after, crop)
     h = max(a.height, b.height)
     out = Image.new("RGB", (2 * W + GAP, BAND + h), (22, 22, 26))
     d = ImageDraw.Draw(out)
     f = font(40)
-    for x, word, colour, im in ((0, "BEFORE", (190, 40, 40), a), (W + GAP, "AFTER", (30, 140, 60), b)):
+    left, right = ((words[0], (40, 90, 160)), (words[1], (40, 90, 160))) if words else \
+        (("BEFORE", (190, 40, 40)), ("AFTER", (30, 140, 60)))
+    for x, (word, colour), im in ((0, left, a), (W + GAP, right, b)):
         d.rectangle((x, 0, x + W - 1, BAND - 1), fill=colour)
         d.text((x + W // 2, BAND // 2), word, font=f, fill="white", anchor="mm")
         out.paste(im, (x, BAND))
@@ -131,7 +176,7 @@ def main():
                 missing += lost
                 continue
             name = f"t{num}_{i + 1}.png"
-            pair_png(before, after, crop, os.path.join(OUT, name))
+            pair_png(before, after, crop, os.path.join(OUT, name), p[4] if len(p) > 4 else None)
             body.append(f'<h3>{html.escape(caption)}</h3>'
                         f'<a href="{name}"><img src="{name}" alt="before, after"></a>')
     nav = " ".join(f'<a href="#t{n}">{n}</a>' for n, *_ in PAIRS)
@@ -142,6 +187,7 @@ def main():
             'a{color:#9bf}nav{font-size:18px}</style>'
             '<h1>Review: before and after</h1>'
             '<p>Every picture is one fix: the red half is the mod before the fix, the green half after it. '
+            'Blue bands are two versions of the game side by side, not a fix. '
             'Click a picture for its real size.</p>'
             f'<nav>Tickets: {nav}</nav>' + "".join(body))
     with open(os.path.join(OUT, "index.html"), "w") as fh:

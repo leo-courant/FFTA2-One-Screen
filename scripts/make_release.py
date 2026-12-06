@@ -4,11 +4,13 @@ bytes of the game.
 
 usage: .venv/bin/python scripts/make_release.py [OUTDIR]      (default dist/release; ~2 min)
 
-Needs the clean ROMs at rom/ffta2.nds (USA) and rom/ffta2-eu.nds (Europe), and the map art
+Needs the clean ROMs at rom/ffta2.nds (USA), rom/ffta2-eu.nds (Europe) and rom/ffta2-jp.nds
+(Japan), and the map art
 at work/map_art/map_art.lz (ADR 0018).  Writes to OUTDIR:
   ffta2-1screen-<preset>.bps      one BPS patch per display preset, for the clean USA ROM
                                   (Flips, Rom Patcher JS, ...); made by scripts/bps.py
   ffta2-1screen-eu-<preset>.bps   the same for the clean Europe ROM (ticket 44)
+  ffta2-1screen-jp-<preset>.bps   the same for the clean Japan ROM (ticket 58)
   ffta2-1screen-patcher.py        the Python patcher with every version and preset, for ROMs
                                   other mods have changed (scripts/make_patcher.py, ADR 0011)
   SHA256SUMS, ROM.txt             checksums of the files, and of the ROM the patches expect
@@ -89,6 +91,10 @@ def release(work):
                 failed.append("the %s%s build is a guard test build" % (tag, preset))
             mods["%s/%s" % (R["code"], preset)] = json.load(open(js))
             patch = bps.make(src, tgt)
+            if check.shared_stretches(src, patch):
+                # a short stretch of the game kept beside new bytes (Japan: the first two entries
+                # of the autoload list, 19 bytes, ticket 58) is under the usual window: look finer
+                patch = bps.make(src, tgt, window=8)
             if bps.apply(src, patch) != tgt:
                 failed.append("%s-%s%s.bps does not rebuild the ROM" % (NAME, tag, preset))
             st = bps.stats(patch)
