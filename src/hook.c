@@ -4111,11 +4111,14 @@ __attribute__((naked, used)) void label_stub(void)        /* at 0x0204CF84 and 0
  * A screen-sized frame is not moved: its pieces are, one by one, to the screen edges
  * (layout_piece), and a label on a piece that went to the top edge stayed behind
  * (the load and save screens' prompt, under its red bar).  The label's y, as the
- * game reads it for the draw; the label holds x and y as shorts at +4 and +6. */
+ * game reads it for the draw; the label holds x and y as shorts at +4 and +6.
+ * Only when a piece did go to the top edge: a scrolled list's names (the bazaar's
+ * recipes, Change Jobs) are labels a pixel above an origin that lies above the
+ * picture, and went up a row with nothing pushed (ticket 64). */
 static SMALL __attribute__((used)) int label_y(const short *label)
 {
     int y = label[3];
-    if (layout_cur && y + 6 + layout_cur->base_y < frame_up)
+    if (layout_cur && frame_up && y + 6 + layout_cur->base_y < frame_up)
         y -= edge_py;
     return y;
 }

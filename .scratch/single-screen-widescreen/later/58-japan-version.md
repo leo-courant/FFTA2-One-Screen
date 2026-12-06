@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Asked for by the user (2026-12-04, ticket 44).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Japan runs the mod from the title through the late game, in the test emulator and in melonDS, and is in the release files (`dist/release/`, built here, not published). Review: http://localhost:8766/review/#t58 (20 pictures); every screen: http://localhost:8765/t58/ (`preview/t58/`, made before the third session's fixes)
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD a7cf56f, sha1 2b0e9124). Was: built (2026-12-06), waiting for the user's look. Japan runs the mod from the title through the late game, in the test emulator and in melonDS, and is in the release files (`dist/release/`, built here, not published). Review: http://localhost:8766/review/#t58 (20 pictures); every screen: http://localhost:8765/t58/ (`preview/t58/`, made before the third session's fixes)
 
 - [x] `docs/regions.tsv` has Japan's address for everything the mod uses there (78 of 87; the other nine are not there, see below)
 - [x] `patch.py rom/ffta2-jp.nds build/ffta2-jp.nds` builds, all three presets; USA and Europe builds unchanged byte for byte by each change

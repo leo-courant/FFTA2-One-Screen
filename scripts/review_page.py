@@ -32,6 +32,22 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (64, "Scrolled lists: each row's name on its row, the selected one on the bar",
+     "Bazaar, recipe list: scroll down past the fifth recipe; Change Jobs: scroll down the job list", [
+        ("Deck (melonDS), bazaar list scrolled to the end, cursor on the last row. Before: every name one row "
+         "up (one over the list's top), the selected row's name hidden, the last row empty",
+         "preview/t64/deck_last_before.png", "preview/t64/deck_last_after.png"),
+        ("Same list, cursor on a middle row", "preview/t64/deck_mid_before.png", "preview/t64/deck_mid_after.png"),
+        ("Same list, cursor on the first row shown", "preview/t64/deck_first_before.png",
+         "preview/t64/deck_first_after.png"),
+        ("16:9 (melonDS), cursor on the last row", "preview/t64/16x9_last_before.png",
+         "preview/t64/16x9_last_after.png"),
+        ("16:9, cursor on a middle row", "preview/t64/16x9_mid_before.png", "preview/t64/16x9_mid_after.png"),
+        ("Deck, Change Jobs scrolled to the end, cursor on the last row", "preview/t64/jobs_j10_before.png",
+         "preview/t64/jobs_j10_after.png"),
+        ("Deck, Change Jobs, cursor two rows up", "preview/t64/jobs_j8_before.png",
+         "preview/t64/jobs_j8_after.png"),
+    ]),
     (63, "World map: the zoom into an area and back out",
      "Map of Ivalice, late save: pick an area (A) and watch the zoom to its own map; then back out (B)", [
         ("Deck, zooming into Camoa (times from the A press). Before: the area's own map flew in from the wrong "

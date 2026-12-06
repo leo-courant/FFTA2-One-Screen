@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, around 14:52).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t63 (`preview/t63/`)
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD a7cf56f, sha1 2b0e9124). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t63 (`preview/t63/`)
 
 - [x] The fault seen and described: which frames, what goes wrong (a jump, a flash of the 4:3 layout, a wrong scale, missing edges)
 - [x] The zoom in and the zoom out smooth on Deck and 16:9, compared frame by frame with the unmodified game; 4:3 unchanged

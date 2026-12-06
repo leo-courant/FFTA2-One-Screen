@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 15:01).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Previews: http://localhost:8766/review/#t60 (`preview/review/`, from `scripts/review_page.py`; pictures in `preview/t60/`)
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD a7cf56f, sha1 2b0e9124). Was: built (2026-12-06), waiting for the user's look. Previews: http://localhost:8766/review/#t60 (`preview/review/`, from `scripts/review_page.py`; pictures in `preview/t60/`)
 
 - [x] No line on the target's panel at Deck size in melonDS, on Deck and 16:9; 4:3 unchanged (byte-identical build)
 - [ ] Checked with several targets (a monster and a human unit) and with the panel on each side if the game swaps them: a human target in melonDS; the monster's card (wolf) was not zoomed (see below), so it is untouched; an enemy's turn not seen

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 14:51-14:52).
 
-**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD badcfd8, sha1 512f0d32). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t62 (`preview/t62/`)
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD a7cf56f, sha1 2b0e9124). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t62 (`preview/t62/`)
 
 - [x] Compared with the unmodified game (4:3, `PLAIN=1` or `rom/ffta2.nds`) at the same moment: the figure at the same place relative to its area
 - [x] Checked after a move between two areas, on Deck and 16:9; 4:3 unchanged

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. A wish from the user while playing (2026-12-06).
 
-**Status:** ready-for-agent
+**Status:** in progress (2026-12-06)
 
 - [ ] Buy list: the highlighted item's abilities readable without Item Info, updated as the cursor moves (an item with no abilities, one, and the most seen), Deck and 16:9; 4:3 unchanged
 - [ ] The stats shown there now, Item Info and its jobs page (ticket 53), and the Fitting Room (ticket 54) unchanged

@@ -4,10 +4,10 @@
 
 **Blocked by:** 64 (probably the same cause: check this list first after ticket 64's fix, and close this one with it if every row shows its own name).
 
-**Status:** ready-for-agent
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06) with ticket 64, waiting for the user's look. Preview: http://localhost:8766/review/#t64
 
-- [ ] Every row shows its own name, level with its icon, on Deck and 16:9, compared with the unmodified game on the same list; 4:3 unchanged
-- [ ] Checked after scrolling the list down and back up
+- [x] Every row shows its own name, level with its icon, on Deck and 16:9, compared with the unmodified game on the same list; 4:3 unchanged
+- [x] Checked after scrolling the list down and back up
 
 Where: `shots/deck/20261206144659_1.jpg` (as ticket 64).
 
@@ -20,3 +20,7 @@ Where: `shots/deck/20261206144659_1.jpg` (as ticket 64).
 
 - See ticket 64's leads (ticket 59's change to `window_draw_with`, ticket 33's bazaar case, the bazaar test states).
 - One row is 56 screen pixels, 16 DS pixels: an offset of one row height in a text line's stored y would do this, while a few pixels would give only ticket 64.
+
+## Fixed with ticket 64 (2026-12-06)
+
+The same fault: once the list has scrolled, every name was drawn 18 px up (ticket 52's `label_y` moved the list's labels with nothing pushed to the top), so each name sat a row up, the first over the list's top (the line at y about 80 is a recipe's name, not a title) and the last row empty. Ticket 64 has the cause, the fix and the checks: after it each row shows its own name in melonDS (Deck and 16:9) with the list scrolled down and back up, and with `PLAIN=1` the scrolled list is identical to the unmodified game.

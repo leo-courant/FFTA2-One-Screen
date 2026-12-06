@@ -4,7 +4,7 @@
 
 **Blocked by:** None. (Was 60; ticket 60's agent found the cause is not the same: after 60's fix the line still shows in melonDS on the wolf's portrait, whose card is not zoomed. See ticket 60's notes.)
 
-**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD badcfd8, sha1 512f0d32). Was: built (2026-12-06), waiting for the user's look. Previews: http://localhost:8766/review/#t61
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD a7cf56f, sha1 2b0e9124). Was: built (2026-12-06), waiting for the user's look. Previews: http://localhost:8766/review/#t61
 
 - [x] No line through the target's portrait at Deck size in melonDS, on Deck and 16:9; 4:3: the plain game has the same fault, so the fix is there too (as ticket 45), the same at 1x
 - [x] Checked on at least two targets' portraits (a monster's and a human unit's): the wolf and Luso; the user's tomato is in no test save
