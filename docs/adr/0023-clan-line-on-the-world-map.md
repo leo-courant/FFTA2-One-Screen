@@ -1,0 +1,16 @@
+# The world map shows a clan line cut from the info screen
+
+On the world map the info screen holds the clan summary. In the mod it was only seen on a tap of SELECT, as an overlay over the map, yet the date decides what travelling costs and Gil what the next shop allows. The user picked, from four mock-ups (ticket 57), to keep part of it on the gameplay screen all the time: the date, CP and Gil in one line along the top, right-aligned against the Main Menu button, the auction's days under the date, and the four clan talents as icon and level in the corner right of the description box. The clan's name and its counts stay behind SELECT. It is on while the player roams the map (the Main Menu button is drawn) and off in every menu opened from it. Widescreen only.
+
+**Cut, not redrawn.** The pieces are taken from the info screen by the overlay's compositor (ADR 0005) into a small 256-colour texture. On the sheet they stand on its green ribbon and tan panel; the compositor leaves those colours clear (a list of eleven) so that only letters, digits and icons remain. The digits of CP and Gil are dark ink on the sheet: they are made light, and get a dark rim by drawing the piece four times a pixel off in the ink's colour. Reading the values from memory and drawing our own digits would have needed the addresses of each value and a font; cutting needs neither and shows exactly what the game shows.
+
+**Memory from the game's own lists.** The world map has no battle heap, and a survey of its texture memory found almost none of it empty. But the game hands out the world map's textures from areas with free lists (`vram_areas`, 0x0212F12C: the same records as the battle heap, ADR 0008). Area 1 (0x2C000-0x59FFF) fills from the bottom and has about 110 KB free at its top in every state seen. The texture (9 KB) sits near that top, at 0x54000 in bank D; the palette is the overlay's, in the free top of area 14. Before every write and every draw the mod checks both free lists and the areas' bounds, and lets go at once if the game has claimed either or the scene's areas are another scene's.
+
+## Consequences
+
+- The game does claim the palette's memory for a moment when a region is entered from the map of Ivalice: the line goes for about half a second and comes back. `vram_guard.py` reports those writes of the game's (GAME-WRITE OVPL) and its writes over the texture when a battle or another scene begins (GAME-WRITE CLAN); neither is followed by a draw of the mod's, which is what would be a fault.
+- The line shares the overlay's palette and tables, so it stops while SELECT's overlay is up and is built afresh after (about ten frames).
+- Only the pieces' own columns of the sheet are composited, and a band is written again only when its pieces changed. The sheet's blinking dots would otherwise bring new colours and writes with every blink, and melonDS slows down when texture memory is written every frame (ADR 0015).
+- The key colours and the sheet's signature (a sum of the tile under the Gil mark) are the USA and Europe sheet's. A version with another sheet shows no line, not a wrong one.
+- With the largest values (8-digit Gil, 4-digit CP) the top line just fits. If the date would reach the region's name it drops to a second line, right-aligned.
+- The 4:3 preset has no room and stays as it was.

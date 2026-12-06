@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05).
 
-**Status:** built (2026-12-05), on the Deck (HEAD 6f5c5fc, which also holds tickets 48 and 54; sha1 b89d14d2; save backed up as `.sav.bak-t52`), waiting for the user's look. Preview: http://localhost:8765/t52/ (`preview/t52/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), on the Deck (HEAD 6f5c5fc, which also holds tickets 48 and 54; sha1 b89d14d2; save backed up as `.sav.bak-t52`), waiting for the user's look. Preview: http://localhost:8765/t52/ (`preview/t52/`)
 
 - [x] The prompt inside its bar on the load screen, Deck and 16:9; 4:3 unchanged
 - [x] The save screen (and the copy/delete prompts, if any) checked the same way: the save screen had the same fault and is fixed; the title's Load has no copy or delete prompt

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05).
 
-**Status:** built (2026-12-05), on the Deck (HEAD fe8fbfb, sha1 a415ad44; save backed up as `.sav.bak-t47`), waiting for the user's look. Preview: `shots/t47/` (see "Checks")
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), on the Deck (HEAD fe8fbfb, sha1 a415ad44; save backed up as `.sav.bak-t47`), waiting for the user's look. Preview: `shots/t47/` (see "Checks")
 
 - [x] Region map fills the width on Deck and 16:9, with and without the quest report; 4:3 unchanged
 - [x] The Quest Report runs edge to edge as in the original, also while it slides in

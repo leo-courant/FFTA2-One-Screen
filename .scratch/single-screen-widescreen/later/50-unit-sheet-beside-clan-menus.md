@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05). This changes ticket 10's decision for kind A (SELECT overlay, ticket 14) into the automatic treatment ticket 16 gave Change Jobs. **Confirm the layout with the user before building** (preview first): the menu and the sheet don't both fit side by side at full size (Deck view 366 game pixels wide, each is up to 256).
 
-**Status:** in progress: Change Equipment built (2026-12-05), waiting for the user's look; the party list and the unit menu still to do
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05): Change Equipment, the party list and the unit menu; on the Deck (sha1 c78d1719), waiting for the user's look
 
 - [x] A layout agreed with the user (which part of the sheet, where, at what size): see Decision below
 - [ ] Shown automatically in the party list, unit menu and Change Equipment, following the selected unit and item; SELECT still gives the whole sheet (Change Equipment done; party list and unit menu not yet)

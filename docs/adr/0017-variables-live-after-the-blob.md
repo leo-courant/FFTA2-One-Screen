@@ -10,6 +10,6 @@ The variables (`.bss`) are now linked at `BLOB_ADDR + BLOB_RESERVE` (0x0214BE20)
 
 - The blob only holds code, constants and the display settings; 6.4 KB came free (Deck: 26364 bytes before the map art, ticket 36).
 - The test rigs (`emu.boot`, `melon_state.py`) used to reset the variables by writing the blob back into a state; they now also zero the room (its size is read from the ROM's autoload entry), so a state behaves as before. `guard_report.py` looks for its record in the room too.
-- A big table that starts at zero, or is filled at run time, costs room in RAM, not in the blob (the map art's 16 KB unpacked texture, ticket 36).
+- A big table that starts at zero, or is filled at run time, costs room in RAM, not in the blob (the map art's 16 KB unpacked texture, ticket 36; since ticket 56 the packed art is loaded into the room too, ADR 0022).
 - If a future game version or another mod ever used that RAM, the mod would clash with it; `heap_free.py` and a dump of 0x0214BE20-0x0215B000 show it.
 - `patch.py` asserts both limits: blob within the reserve, variables within the room.

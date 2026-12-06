@@ -38,6 +38,7 @@ def payloads(path):
         if isinstance(mod, dict) and "blob" in mod:
             tag = "%s [%s %s]" % (path, mod.get("game_name", "USA"), mod.get("preset", "?"))
             out.append((tag + " code", base64.b64decode(mod["blob"])))
+            out.append((tag + " data", base64.b64decode(mod.get("extra", ""))))
             out.append((tag + " edits", b"".join(bytes.fromhex(e["data"]) for e in mod.get("edits", []))))
     return out
 

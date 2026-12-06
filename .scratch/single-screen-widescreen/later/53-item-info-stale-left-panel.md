@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05). The panel is most likely ticket 14's Item Info stats panel (the info screen's left column, 128 px, top left, shown while `ITEM_PANEL`), which ticket 32 kept out of Set Abilities; here it is cut, stale, and back in Set Abilities.
 
-**Status:** built (2026-12-05), on the Deck (HEAD 92118c3; sha1 8afd1876; save backed up as `.sav.bak-t53`), waiting for the user's look. Preview: http://localhost:8765/t53/ (`preview/t53/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), on the Deck (HEAD 92118c3; sha1 8afd1876; save backed up as `.sav.bak-t53`), waiting for the user's look. Preview: http://localhost:8765/t53/ (`preview/t53/`)
 
 - [x] No stale panel in Item Info (Change Equipment's both steps) or in Set Abilities, Deck and 16:9
 - [x] Ticket 50's card and rows still right when Item Info is closed again

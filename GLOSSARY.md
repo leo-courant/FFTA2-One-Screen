@@ -25,6 +25,13 @@ _Avoid_: popup, sheet view
 **Dual-screen menu**:
 Any non-battle mode where the game splits one task across both screens, such as shops, the party list and equipment.
 
+**Clan summary**:
+What the info screen shows on the world map and in the menus opened from it: the clan's name, its counts (members, areas, quests), the four clan talents, CP, Gil, the date and the days left of the auction.
+
+**Clan line**:
+The part of the clan summary the mod keeps on the gameplay screen while the player roams the world map: date, CP and Gil along the top, the auction's days under the date, the clan talents in the bottom right corner.
+_Avoid_: status bar, top line
+
 ### Controls
 
 **Mod control**:

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05): "completely out of whack".
 
-**Status:** built (2026-12-05), on the Deck (HEAD c776456, sha1 88cca23f), waiting for the user's look. Preview: http://localhost:8765/t49/ (`preview/t49/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), on the Deck (HEAD c776456, sha1 88cca23f), waiting for the user's look. Preview: http://localhost:8765/t49/ (`preview/t49/`)
 
 - [x] Results screen matches the original's layout on Deck and 16:9; 4:3 unchanged (identical to the pixel)
 - [x] Checked through its animation: the slide-in frame by frame and the screen after it (on the quest tested, the points and boxes are already in place when the window has slid in; see below)

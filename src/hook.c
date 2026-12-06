@@ -465,7 +465,11 @@ static u32 shade_frame;                   /* last frame a shading window was dra
 static u8 bazaar_rows, bazaar_head, bazaar_open;
 static void *bz_desc;                     /* the description box, put away */
 static u32 bz_list;                       /* frame the bazaar's list was last drawn */
+#ifdef REGION_JP
+#define JOBS_SRC_X0 0                     /* Japan's stat labels start further left (ticket 58) */
+#else
 #define JOBS_SRC_X0 10
+#endif
 #define JOBS_SRC_Y0 78
 #define JOBS_SRC_X1 126
 #define JOBS_SRC_Y1 186
@@ -506,6 +510,21 @@ static void ov_safe(int lines)
     }
 }
 
+/* The clan line (ticket 57, ADR 0023) builds its small texture with the same
+   compositor.  While it does (clan_on), the sheet's background colours come out
+   clear, so that only the letters, numbers and icons are left, and the dark ink of
+   the numbers (sprites) comes out light: they stand on the map, not on the sheet. */
+#define RGB15(r, g, b) ((u16)(((r) >> 3) | (((g) >> 3) << 5) | (((b) >> 3) << 10)))
+static u8 clan_on;
+static const u16 CLAN_KEY[] = {
+    RGB15(0xC0, 0x90, 0x60), RGB15(0xD0, 0xC0, 0x78), RGB15(0xC0, 0xA0, 0x68), RGB15(0xD0, 0xB8, 0x78),   /* the talents panel */
+    RGB15(0x60, 0xA0, 0x58), RGB15(0x40, 0x90, 0x50), RGB15(0x18, 0x88, 0x58), RGB15(0x10, 0x28, 0x38),   /* the date's ribbon */
+    RGB15(0x90, 0xB0, 0x68), RGB15(0x78, 0xA8, 0x60), RGB15(0x10, 0x78, 0x70),
+};
+#define CLAN_INK    RGB15(0x38, 0x18, 0x18)
+#define CLAN_INK2   RGB15(0x48, 0x18, 0x10)
+#define CLAN_LIGHT  RGB15(0xD8, 0xD0, 0xC8)
+
 static SMALL const u8 *ov_row(int r)
 {
     u8 *map = OV_REMAP + r * 16;
@@ -519,6 +538,19 @@ static SMALL const u8 *ov_row(int r)
         if (seen[i] == c)
             continue;
         seen[i] = c;
+        if (clan_on) {
+            u32 k = 0;
+            while (k < sizeof CLAN_KEY / sizeof *CLAN_KEY && (CLAN_KEY[k] | 0x8000) != c)
+                k++;
+            if (k < sizeof CLAN_KEY / sizeof *CLAN_KEY) {
+                map[i] = 0;
+                continue;
+            }
+            if (r >= 16 && (c == (CLAN_INK | 0x8000) || c == (CLAN_INK2 | 0x8000)))
+                c = CLAN_LIGHT | 0x8000;
+            if (c == (RGB15(0x68, 0x30, 0x28) | 0x8000))    /* the CP mark's brown letters: the panel's tan */
+                c = CLAN_KEY[1] | 0x8000;
+        }
         int j = 1;
         while (j < ov_ncol && OV_COL[j] != c)
             j++;
@@ -666,7 +698,8 @@ static void guard_draw(void)
 }
 #endif
 
-static void ov_band_draw(int ty)
+/* one band of the info screen (8 rows) into OV_BUF; 0 when it is as it was last time */
+static int ov_compose(int ty)
 {
     static const u8 wide[4][2] = { {16, 8}, {32, 8}, {32, 16}, {64, 32} };
     u32 disp = REG32(DISPCNT_B);
@@ -683,7 +716,11 @@ static void ov_band_draw(int ty)
                 continue;
             const u32 *chr = (const u32 *)(SUB_BGVRAM + ((cnt >> 2) & 15) * 0x4000);
             const u16 *map = (const u16 *)(SUB_BGVRAM + ((cnt >> 8) & 31) * 0x800) + ty * 32;
-            for (int tx = 0; tx < 32; tx++) {
+            /* the clan line's pieces all lie right of x 40, and above the numbers only
+               the talents' icons, at x 160..179: no more is drawn (the sheet's blinking
+               dots would bring new colours with every blink, and the line is up for
+               as long as the map is: it must cost the game next to nothing) */
+            for (int tx = clan_on ? (ty < 17 ? 20 : 5) : 0; tx < (clan_on && ty < 17 ? 23 : 32); tx++) {
                 u16 e = map[tx];
                 const u32 *t = chr + (e & 0x3FF) * 8;
                 const u8 *rm = 0;
@@ -740,8 +777,15 @@ static void ov_band_draw(int ty)
             sum = ((sum << 5) | (sum >> 27)) + s[i];
     }
     if (sum == ov_sum[ty])
-        return;
+        return 0;
     ov_sum[ty] = sum;
+    return 1;
+}
+
+static void ov_band_draw(int ty)
+{
+    if (!ov_compose(ty))
+        return;
 #ifdef GUARD
     ov_safe(8);                             /* the check reads the band first: more room */
 #else
@@ -780,6 +824,18 @@ static SMALL void ov_copy(int restore)
     VRAMCNT_A = old;
 }
 
+/* forget what the texture and its palette hold: everything is drawn again */
+static SMALL void ov_fresh(void)
+{
+    for (int i = 0; i < 32 * 16; i++)
+        OV_SRC[i] = 0;
+    for (int i = 0; i < 24; i++)
+        ov_sum[i] = 0;
+    ov_ncol = 1;
+    ov_band = 0;
+    ov_ready = 0;
+}
+
 static SMALL void ov_set(int on)
 {
     if (on == ov_on)
@@ -809,13 +865,22 @@ static SMALL void ov_set(int on)
         guard_backup_sums();
 #endif
     }
-    for (int i = 0; i < 32 * 16; i++)
-        OV_SRC[i] = 0;
-    for (int i = 0; i < 24; i++)
-        ov_sum[i] = 0;
-    ov_ncol = 1;
-    ov_band = 0;
-    ov_ready = 0;
+    ov_fresh();
+}
+
+static SMALL void ov_pal_flush(void)
+{
+    if (!ov_pal_dirty)
+        return;
+    ov_pal_dirty = 0;
+    ov_safe(4);
+    u8 oldg = VRAMCNT_G;
+    VRAMCNT_G = 0x80;
+    /* the clan line writes all 256: it comes back after the game has used this memory
+       for a moment (entering a region), and leaves nothing of that behind */
+    for (int i = 1; i < (clan_on ? 256 : ov_ncol); i++)
+        PAL_LCDC[(OV_PAL - PAL_ADDR) / 2 + i] = i < ov_ncol ? OV_COL[i] & 0x7FFF : 0;
+    VRAMCNT_G = oldg;
 }
 
 static SMALL void ov_step(void)
@@ -829,15 +894,7 @@ static SMALL void ov_step(void)
             ov_ready = 1;
         }
     }
-    if (ov_pal_dirty) {
-        ov_pal_dirty = 0;
-        ov_safe(4);
-        u8 oldg = VRAMCNT_G;
-        VRAMCNT_G = 0x80;
-        for (int i = 1; i < ov_ncol; i++)
-            PAL_LCDC[(OV_PAL - PAL_ADDR) / 2 + i] = OV_COL[i] & 0x7FFF;
-        VRAMCNT_G = oldg;
-    }
+    ov_pal_flush();
 }
 
 /* our own projection: pixels*16 in, true screen corners out */
@@ -892,15 +949,25 @@ static SMALL void ov_quad(int x, int y, int s0, int t0, int s1, int t1)
    clan's name and counts stand beside its lane. */
 #define AUC_SPLIT  (VIEW_H >= 228 ? 112 : 176)   /* where the round's box ends */
 #define AUC_X      (256 + (VIEW_W - 256 - 110) / 2)
+#ifdef REGION_JP                /* Japan's stage label starts at the list's edge, and its
+                                   Retire hint is 19 px longer (ticket 58) */
+#define AUC_S0  0
+#define AUC_RX  157
+#define AUC_RS1 231
+#else
+#define AUC_S0  4
+#define AUC_RX  176
+#define AUC_RS1 212
+#endif
 static const struct { short x; u8 y, s0, t0, s1, t1; } AUC_CUT[] = {
     { AUC_X + 10, 0, 139, 66, 236, 79 },                        /* the four tokens */
 #if VIEW_H >= 228
-    { 0, 195, 4, 8, 112, 22 }, { 0, 211, 4, 26, 112, 39 },      /* round, and what is up for bids */
-    { 176, 204, 135, 178, 212, 191 },                           /* Retire */
+    { 0, 195, AUC_S0, 8, 112, 22 }, { 0, 211, AUC_S0, 26, 112, 39 },    /* round, and what is up for bids */
+    { AUC_RX, 204, 135, 178, AUC_RS1, 191 },                    /* Retire */
     { AUC_X, 170, 127, 2, 237, 59 },                            /* the buttons, as the game draws them */
 #else                                       /* 16:9: lower, so the cross is flattened */
-    { 0, 197, 4, 8, 92, 22 }, { 88, 198, 4, 26, 92, 39 },
-    { 178, 197, 135, 178, 212, 191 },
+    { 0, 197, AUC_S0, 8, 92, 22 }, { 88 - AUC_S0, 198, 4, 26, 92 - 2 * (4 - AUC_S0), 39 },
+    { AUC_RX + 2, 197, 135, 178, AUC_RS1, 191 },
     { AUC_X + 24, 171, 152, 3, 190, 26 }, { AUC_X, 195, 129, 27, 157, 44 },
     { AUC_X + 29, 195, 152, 43, 181, 60 }, { AUC_X + 59, 195, 177, 27, 206, 44 },
     { AUC_X + 94, 178, 212, 18, 237, 45 },
@@ -1045,11 +1112,10 @@ static int heap_present(void)
     return heap >= 0x02000000 && heap < 0x02400000;
 }
 
-static SMALL int tex_free(u32 lo, u32 hi)
+/* is lo..hi free in the area whose record { start, size, free list, used list } is at heap? */
+static SMALL int rec_free(u32 heap, u32 lo, u32 hi)
 {
-    u32 heap = TEX_HEAP_PTR, have = 0;
-    if (heap < 0x02000000 || heap >= 0x02400000)
-        return 1;
+    u32 have = 0;
     u32 node = *(volatile u32 *)(heap + 8);
     for (int i = 0; i < 64 && node >= 0x02000000 && node < 0x02400000; i++) {
         u32 a = *(volatile u32 *)(node + 8), b = a + *(volatile u32 *)(node + 12);
@@ -1060,6 +1126,223 @@ static SMALL int tex_free(u32 lo, u32 hi)
         node = *(volatile u32 *)(node + 4);
     }
     return have >= hi - lo;
+}
+
+static SMALL int tex_free(u32 lo, u32 hi)
+{
+    u32 heap = TEX_HEAP_PTR;
+    if (heap < 0x02000000 || heap >= 0x02400000)
+        return 1;
+    return rec_free(heap, lo, hi);
+}
+/* ---- the clan line on the world map (ticket 57, ADR 0023) ---------------------
+ * On the world map the info screen holds the clan summary: the date, the days
+ * left of the auction, CP, Gil, the four clan talents.  While the player roams
+ * the map (the Main Menu button is up) the mod shows them on the gameplay screen:
+ * date, CP and Gil in a line along the top, right-aligned against the button,
+ * the auction's days under the date, the talents (icon and level) in the corner
+ * right of the description box.  Widescreen only.
+ *
+ * The pieces are cut from the sheet by the overlay's compositor (ov_compose), with
+ * the sheet's background colours left clear (CLAN_KEY), into a 256-colour texture
+ * 256 wide.  It uses the overlay's palette and tables, so it stops while an
+ * overlay is up and starts afresh after.
+ *
+ * Texture memory: on the world map the game hands out textures from the areas of
+ * vram_areas.  Area 1 (0x2C000-0x59FFF) fills from the bottom and has about
+ * 110 KB free at its top; the texture sits near that top, in bank D, and the
+ * palette in area 14's free top (where the overlay's always was).  Both are used
+ * only while the game's free lists say it has nothing there, checked before every
+ * write and every draw. */
+#define VRAM_AREAS  GA(0x0212F12C)
+#define AREA_TEX    (VRAM_AREAS + 1 * 20)
+#define AREA_PAL    (VRAM_AREAS + 14 * 20)
+#define VRAMCNT_D   (*(volatile u8 *)0x04000243)
+#define CLAN_TEX    0x54000
+#define CLAN_ROWS   36
+#ifndef CLAN_BANDS_PER_FRAME
+#define CLAN_BANDS_PER_FRAME 1              /* 20 bands: the line follows the sheet within a third of a second */
+#endif
+#define CLAN_LCDC   ((u32 *)(0x06860000 + CLAN_TEX - 0x40000))   /* bank D is texture 0x40000-0x5FFFF */
+/* the sheet's BG0 picture, known by the tile under the Gil mark (cell 19, 30: the sum of
+   its eight words; the same in the USA and Europe versions) */
+#define CLAN_SHEET  0x31A65A61
+/* where each piece is on the info screen, its size, and its place in the texture
+   (across: multiples of 4, the pieces are copied a word at a time) */
+static const struct clan_cut { u8 sx, sy, w, h, ax, ay; } CLAN_CUT[8] = {
+    { 40, 162, 104, 14, 80, 0 },            /* 0 the date */
+    { 52, 177, 128, 13, 80, 14 },           /* 1 the auction's days */
+    { 200, 141, 52, 12, 184, 0 },           /* 2 CP */
+    { 172, 155, 80, 12, 0, 24 },            /* 3 Gil */
+    { 160, 39, 20, 24, 0, 0 }, { 160, 63, 20, 24, 20, 0 },      /* 4-7 the talents: icon and level */
+    { 160, 87, 20, 24, 40, 0 }, { 160, 111, 20, 24, 60, 0 },
+};
+/* first and last word across with anything in it, for the four pieces of text
+   (a number is as wide as its digits): as last measured, and being measured */
+static u8 clan_lo[4], clan_hi[4], clan_acc_lo[4], clan_acc_hi[4];
+static u8 clan_ready, clan_band_no;
+static u32 clan_sum[24];                    /* what each band's pieces held when last written */
+static u32 clan_btn;                        /* the frame the Main Menu button was last drawn in */
+
+static SMALL int clan_free(void)
+{
+    const volatile u32 *a = (const volatile u32 *)AREA_TEX;
+    return a[0] == 0x2C000 && a[1] == 0x2E000 &&
+           rec_free(AREA_TEX, CLAN_TEX, CLAN_TEX + CLAN_ROWS * 256) &&
+           rec_free(AREA_PAL, OV_PAL, OV_PAL + 0x200);
+}
+
+static SMALL int clan_scene(void)
+{
+    if (wide_x == 4096 || !clan_btn || clan_btn + 4 <= frame_no || ov_on || auction)
+        return 0;
+    u32 disp = REG32(DISPCNT_B);
+    u16 cnt = REG16(BG0CNT_B);
+    if ((disp & 7) || !(disp & 0x100) || cnt != 0x0006)
+        return 0;
+    const u16 *map = (const u16 *)(SUB_BGVRAM + ((cnt >> 8) & 31) * 0x800);
+    const u32 *t = (const u32 *)(SUB_BGVRAM + ((cnt >> 2) & 15) * 0x4000) + (map[19 * 32 + 30] & 0x3FF) * 8;
+    u32 sum = 0;
+    for (int k = 0; k < 8; k++)
+        sum += t[k];
+    return sum == CLAN_SHEET && clan_free();
+}
+
+/* the pieces' rows that lie in the band now in OV_BUF: measured (write 0; returns a
+   sum of them), or copied into the texture */
+static SMALL u32 clan_rows(int ty, int write)
+{
+    u32 sum = 1;
+    for (int i = 0; i < 8; i++) {
+        const struct clan_cut *c = &CLAN_CUT[i];
+        for (int r = 0; r < 8; r++) {
+            int y = ty * 8 + r - c->sy;
+            if (y < 0 || y >= c->h)
+                continue;
+            const u32 *s = (const u32 *)(OV_BUF + r * OV_STRIDE + 64 + c->sx);
+            u32 *d = CLAN_LCDC + (c->ay + y) * 64 + (c->ax >> 2);
+            for (int k = 0; k < c->w >> 2; k++) {
+                u32 v = s[k];
+                if (write) {
+                    d[k] = v;
+                    continue;
+                }
+                sum = ((sum << 5) | (sum >> 27)) + v;
+                if (v && i < 4) {
+                    if (k < clan_acc_lo[i]) clan_acc_lo[i] = (u8)k;
+                    if (k > clan_acc_hi[i]) clan_acc_hi[i] = (u8)k;
+                }
+            }
+        }
+    }
+    return sum;
+}
+
+/* one band: written only when its pieces changed (their own sums: the rest of the
+   sheet changes without the line changing) */
+static SMALL void clan_band(int ty)
+{
+    ov_compose(ty);
+    u32 sum = clan_rows(ty, 0);
+    u8 old = VRAMCNT_D;
+    if (sum == clan_sum[ty] || old != 0x93) /* or not the 3D engine's just now: next time */
+        return;
+    ov_safe(4);
+    VRAMCNT_D = 0x80;                       /* map to the CPU while we write */
+    clan_rows(ty, 1);
+    VRAMCNT_D = old;
+    clan_sum[ty] = sum;
+}
+
+static SMALL void clan_frame(void)
+{
+    if (!clan_scene()) {
+        clan_on = clan_ready = 0;
+        return;
+    }
+    if (!clan_on) {
+        clan_on = 1;
+        ov_fresh();
+        for (int i = 0; i < 24; i++)
+            clan_sum[i] = 0;
+        clan_band_no = 24;                  /* starts a pass */
+    }
+    ov_rows_ok = 0;
+    for (int n = 0; n < CLAN_BANDS_PER_FRAME; n++) {
+        if (clan_band_no == 24) {
+            clan_band_no = 4;               /* the pieces lie in rows 39 to 189 */
+            for (int i = 0; i < 4; i++) {
+                clan_acc_lo[i] = 255;
+                clan_acc_hi[i] = 0;
+            }
+        }
+        clan_band(clan_band_no);
+        if (++clan_band_no == 24) {
+            for (int i = 0; i < 4; i++) {
+                clan_lo[i] = clan_acc_lo[i];
+                clan_hi[i] = clan_acc_hi[i];
+            }
+            clan_ready = 1;
+        }
+    }
+    ov_pal_flush();
+}
+
+static SMALL void clan_piece(int i, int x, int y)
+{
+    quad(x, y, x + CLAN_CUT[i].w, y + CLAN_CUT[i].h, CLAN_CUT[i].ax, CLAN_CUT[i].ay);
+}
+
+/* the dark rim of a number and its mark: the piece itself four times, a pixel off
+   each way, in the ink's colour */
+static SMALL void clan_rim(int i, int x, int y)
+{
+    clan_piece(i, x - 1, y);
+    hold_layer = 1;
+    clan_piece(i, x + 1, y);
+    clan_piece(i, x, y - 1);
+    clan_piece(i, x, y + 1);
+}
+
+static SMALL void clan_draw(void)
+{
+    hud_begin(-4080);                       /* in front of the game's own panels */
+    GX(G_TEXIMAGE) = (CLAN_TEX >> 3) | (5u << 20) | (3u << 23) | (4u << 26) | (1u << 29);
+    GX(G_PLTT_BASE) = OV_PAL >> 4;
+    GX(G_POLY_ATTR) = 0x001F00C0;
+    GX(G_COLOR) = 0x7FFF;
+    /* the top line, from the right: Gil against the Main Menu button, CP, the date */
+    int right = screen_w - 80, y = 5;
+    int gil = right - CLAN_CUT[3].w;
+    int cp = gil + 4 * clan_lo[3] - 8 - CLAN_CUT[2].w;
+    int date_w = 4 * clan_hi[0] + 4;
+    int date = cp + 4 * clan_lo[2] - 10 - date_w;
+    /* two layers in all (the view's depth has room for few): the rims, then every
+       piece, none of which overlaps another */
+    GX(G_COLOR) = CLAN_INK;
+    clan_rim(3, gil, y);
+    clan_rim(2, cp, y);
+    hold_layer = 0;
+    GX(G_COLOR) = 0x7FFF;
+    clan_piece(3, gil, y);
+    hold_layer = 1;
+    clan_piece(2, cp, y);
+    if (date < 60) {                        /* no room beside the region's name: a line down */
+        date = right - date_w;
+        y += 14;
+    }
+    clan_piece(0, date, y);
+    if (clan_lo[1] <= clan_hi[1]) {         /* under the date, as far left, and no further right than the line */
+        int x = date - 4 * clan_lo[1];
+        if (x + 4 * clan_hi[1] + 4 > right)
+            x = right - 4 * clan_hi[1] - 4;
+        clan_piece(1, x, y + 14);
+    }
+    /* the talents, two by two in the corner right of the description box */
+    for (int i = 0; i < 4; i++)
+        clan_piece(4 + i, screen_w - 48 + 21 * (i & 1), screen_h - 50 + 24 * (i >> 1));
+    hold_layer = 0;
+    hud_end();
 }
 
 /* ---- turn order drawing (stage at the bottom, or the strip on 4:3) ---- */
@@ -1142,6 +1425,8 @@ __attribute__((used)) SMALL void hud3d_draw(void)
     }
     if (ov_on && ov_ready)
         ov_draw();
+    else if (clan_ready && clan_free())
+        clan_draw();
 #ifdef GUARD
     guard_draw();
 #endif
@@ -1622,12 +1907,28 @@ static SMALL int info_screen_is_menu(void)
  * keeps it whatever build of the mod runs next.
  * The third place is the Retire question, which only takes the bit for as long
  * as it is up: it gets a word of its own, so the layout stays.
- * The words also tell overlay 4 from whatever else is loaded there. */
+ * The words also tell overlay 4 from whatever else is loaded there.
+ * Japan's overlay 4 has no such words (ticket 58): there the field never leaves the
+ * gameplay screen, and the token list on the info screen is laid out as USA's.
+ * Bidding is told by the field's own object: a pointer in the auction's state
+ * (auction_state +8, then +0xA1C), set while the field is up, through every stage
+ * and the Retire question.  Two literal words holding the state's address tell
+ * overlay 4 from whatever else is loaded there. */
+#ifdef GA_0x0213E0B6
 #define AUC_POW GA(0x0213E0B6)
 static u32 auction_ask;
+#endif
 
 static SMALL int auction_check(void)
 {
+#ifdef REGION_JP
+    if (*(volatile u32 *)GA(0x0213A1DC) != GA(0x0213E0C8) || *(volatile u32 *)GA(0x0213DC24) != GA(0x0213E0C8))
+        return 0;
+    u32 st = *(volatile u32 *)(GA(0x0213E0C8) + 8);
+    return AUC_ROOM && wide_x != 4096 && (st >> 24) == 2 && *(volatile u32 *)(st + 0xA1C);
+#elif !defined(GA_0x0213E0B6)
+    return 0;
+#else
     static const u32 lit[4] = { GA(0x02139158), GA(0x0213978C), GA(0x0213DC54), GA(0x0213CB60) };
     u32 is = *(volatile u32 *)lit[0];
     if (is != POWCNT1 && is != AUC_POW)
@@ -1643,6 +1944,7 @@ static SMALL int auction_check(void)
     }
     *(volatile u32 *)lit[3] = (u32)&auction_ask;
     return AUC_ROOM && wide_x != 4096 && (REG16(AUC_POW) & 0x8000);
+#endif
 }
 
 SMALL void frame_hook(u16 *keys)
@@ -1728,12 +2030,13 @@ SMALL void frame_hook(u16 *keys)
     if (auction)
         ov_manual = 0;
     hud_hidden = ov_manual && ov_ready;
+    clan_frame();                           /* before ov_step: an overlay's colours are not the clan line's */
     if (ov_on)
         ov_step();
 #ifdef GUARD
     if (ov_on) {
         if (ov_parked)
-            guard_backup_check(frame_no % 24);
+            guard_backup_check(frame_no - 24 * sdiv(frame_no, 24));     /* no % : the blob has no division routine */
         guard_bg_check();
     }
 #endif
@@ -2728,7 +3031,18 @@ static short inherit_dx[5], inherit_dy[5];
  * to the right screen edge, slides right by the total.  abil_tree is set
  * while the panel's tree of objects is being drawn, abil_frame when it last was. */
 #define ABIL_TIGHT 14
+#ifdef REGION_JP            /* Japan's list record has these 4 bytes earlier, and its panel
+                               is another shape: -5..266 from the top, four rows (ticket 58) */
+#define ABIL_CELL  117
+#define LIST_CELL  0x90
+#define LIST_COLS  0x9A
+#define ABIL_WIDE(b) ((b)[2] >= 262 && (b)[1] <= 0 && (b)[3] >= 150 && (b)[3] < 190)
+#else
 #define ABIL_CELL  118      /* the game's column pitch in this list */
+#define LIST_CELL  0x94
+#define LIST_COLS  0x9E
+#define ABIL_WIDE(b) ((b)[2] >= 272)
+#endif
 static u32 abil_frame;
 static void *abil_obj;     /* the list's panel, once recognised: it loses pieces while slid out */
 static u8 abil_tree, cur_depth, cur_highlight, bz_holder;
@@ -2853,6 +3167,12 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         report_panel = !bare && e->box[0] <= 0 && e->box[2] > 0 && e->box[2] <= 253 &&
                        e->box[2] - e->box[0] >= 250 && e->box[2] - e->box[0] <= 254 &&
                        e->box[1] >= 96 && e->box[1] <= 104 && e->box[3] >= 186 && e->box[3] <= 192;
+    /* the world map's Main Menu button (180..271 x -2..18): up while the player roams
+       the map, gone in every menu opened from it (ticket 57) */
+    /* (72 wide or more: the B button the menus show in the same corner is half that) */
+    if (!depth && !bare && e->box[1] <= 0 && e->box[3] <= 20 && e->box[0] >= 160 && e->box[2] >= 262 &&
+        e->box[2] - e->box[0] >= 72)
+        clan_btn = frame_no;
     if (depth && abil_tree)             /* the list's cell is the one object about a column wide */
         cur_highlight = !bare && e->box[2] - e->box[0] >= 96 && e->box[2] - e->box[0] <= 128;
     const struct rect *w = 0;
@@ -2865,7 +3185,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     /* a panel as wide as the 4:3 picture whose right end lies well outside it:
        the ability list of View Abilities */
     int abil_list = !depth && !bare && edge_shift() && e->box[0] >= -16 && e->box[0] <= 2 &&
-                    (e->box[2] >= 272 || (obj == abil_obj && abil_frame + 4 > frame_no));
+                    (ABIL_WIDE(e->box) || (obj == abil_obj && abil_frame + 4 > frame_no));
     if (abil_list) {
         abil_obj = obj;
         abil_frame = frame_no;
@@ -2979,6 +3299,14 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     if (eq_panel && !depth && eq_put_away(obj, e->box, bare))
         dy = 200;                           /* below the view, a tall portrait's ears too (they
                                                start 80 above the portrait's own pieces) */
+#ifdef REGION_JP
+    /* Japan's renderer still draws the pieces of a panel that is out of the picture (it has
+       no check to skip them, see patch.py), so the portrait put away keeps following its
+       own rectangle of last frame: back to the bottom edge once nothing puts it away
+       (Change Jobs, ticket 58) */
+    else if (w && !depth && !bare && dy == 200 && w->x0 == e->box[0] && w->y0 == e->box[1])
+        dy = wide_y != 4096 ? edge_py : 0;
+#endif
     /* record it, also when it only followed its own rectangle from last frame (the
        world map's globe): otherwise it is listed every other frame, and what sits on it
        (the place name, the weather icon) would flicker between two places */
@@ -3349,7 +3677,13 @@ not_frame:
     return x - edge_px;
 }
 
-/* windows: x, y, w, h are shorts at +0x10 in the window object */
+/* windows: x, y, w, h are shorts at +0x10 in the window object; its flag word (bit 8: it
+   shades the whole picture behind itself) comes 4 bytes earlier in Japan's (ticket 58) */
+#ifdef REGION_JP
+#define WIN_FLAGS 0x26C
+#else
+#define WIN_FLAGS 0x270
+#endif
 
 SMALL static void window_draw_with(short *win, void (*draw)(short *))
 {
@@ -3364,10 +3698,14 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
         shift = -edge_shift();
     /* a window that shades the whole picture behind itself (window_frame_draw; patch.py
        widens the shade to the view): Change Equipment's card and rows step away under it */
-    if ((*(u32 *)((char *)win + 0x270) >> 8) & 1)
+    if ((*(u32 *)((char *)win + WIN_FLAGS) >> 8) & 1)
         shade_frame = frame_no;
     else if (eq_panel == 3 && at_left && at_right)
         shift = EQ_HELP_SHIFT;              /* the unit menu's help box, clear of the card */
+#ifdef REGION_JP
+    else if (eq_panel == 3 && x == 8 && w == 240 && y < 8)
+        shift = EQ_HELP_SHIFT - 6;          /* Japan's is 8..248: its left edge where USA's goes (ticket 58) */
+#endif
     int dy = 0;
     if (wide_y != 4096) {
         int at_top = y <= 2, at_bottom = y + h >= 190;
@@ -3431,13 +3769,16 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
     /* a Yes/Cancel box places its marks and cursor at its text lines' stored
        positions (0x0204EBE0, the only reader of their y, 0x0204CD80), while the
        lines themselves move only when drawn, later: for this draw the lines inside
-       the window are moved with it.  List nodes: next +4, id +8, x +10, y +12. */
+       the window are moved with it.  List nodes: next +4, id +8, x +10, y +12.
+       A speech bubble that ends in a choice draws the same marks beside its
+       option lines, and is slid sideways too (ticket 59). */
     short *moved_lines[8];
-    int nl = 0;
-    if (bazaar_rows && dy)
+    int nl = 0, lx = draw == (void (*)(short *))GA(0x0204F944) ? shift : 0;
+    if ((bazaar_rows && dy) || lx || (dy && draw == (void (*)(short *))GA(0x0204F944)))
         for (char *n = **(char ***)GA(0x0204CDB0); n && nl < 8; n = *(char **)(n + 4)) {
             short *p = (short *)(n + 10);
             if (p[0] >= x && p[0] < x + w && p[1] >= y && p[1] < y + h) {
+                p[0] += lx;
                 p[1] += dy;
                 moved_lines[nl++] = p;
             }
@@ -3447,8 +3788,10 @@ SMALL static void window_draw_with(short *win, void (*draw)(short *))
     GX(G_MODE) = 1;
     GX(G_POP) = 1;
 #endif
-    while (nl)
-        moved_lines[--nl][1] -= dy;
+    while (nl) {
+        moved_lines[--nl][0] -= lx;
+        moved_lines[nl][1] -= dy;
+    }
     win[8] = (short)x;
     win[9] = (short)y;
     win[10] = (short)w;
@@ -3635,8 +3978,8 @@ __attribute__((naked, used)) void text_line_stub(void)    /* at 0x0204B514 */
 /* a grid list about to draw its cells (0x020B34C0) */
 void list_fix(short *list)
 {
-    if (abil_frame + 3 > frame_no && abil_frame && list[0x9E / 2] == 2 && list[0x94 / 2] == ABIL_CELL) {
-        list[0x94 / 2] = ABIL_CELL - ABIL_TIGHT;
+    if (abil_frame + 3 > frame_no && abil_frame && list[LIST_COLS / 2] == 2 && list[LIST_CELL / 2] == ABIL_CELL) {
+        list[LIST_CELL / 2] = ABIL_CELL - ABIL_TIGHT;
         list[0x20 / 2] -= 2 * ABIL_TIGHT;
     }
 }
@@ -3721,6 +4064,7 @@ __attribute__((used)) const u32 borrowed_vram[] = {
     BORROW_TAG("OVCL"), (u32)OV_COL, (u32)(OV_COL + 256),
     BORROW_TAG("TITT"), (u32)TITLE_LCDC, (u32)(TITLE_LCDC + 24 * 512),            /* the title's top half (ticket 51) */
     BORROW_TAG("TITP"), (u32)TITLE_PAL_LCDC, (u32)(TITLE_PAL_LCDC + 256),
+    BORROW_TAG("CLAN"), (u32)CLAN_LCDC, (u32)(CLAN_LCDC + CLAN_ROWS * 64),      /* the clan line's texture, bank D (ticket 57) */
 #ifdef MAP_ART
     BORROW_TAG("MAPA"), (u32)MAP_ART_LCDC, (u32)(MAP_ART_LCDC + 4096),           /* map of Ivalice's edges (ticket 36) */
 #endif

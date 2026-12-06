@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05).
 
-**Status:** built (2026-12-05), on the Deck (HEAD a3db64d, sha1 92fd3a3a; save backed up as `.sav.bak-t46`), waiting for the user's look. Preview: http://localhost:8765/t46/ (`preview/t46/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), on the Deck (HEAD a3db64d, sha1 92fd3a3a; save backed up as `.sav.bak-t46`), waiting for the user's look. Preview: http://localhost:8765/t46/ (`preview/t46/`)
 
 - [x] The tab bar runs edge to edge on Deck and 16:9; 4:3 unchanged (identical to the pixel)
 - [x] Other menus with the same bar checked (pub lists, clan menu lists)

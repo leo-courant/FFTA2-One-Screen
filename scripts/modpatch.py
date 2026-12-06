@@ -16,6 +16,9 @@ game and display preset, under "<game code>/<preset>"):
   game, game_name   the game code the ROM must have (A6FE when absent) and what we call it
   blob, blob_addr   the mod's code, loaded by the game's boot code as a third ARM9
                     "autoload" section appended after the ARM9 binary
+  bss               bytes after the blob the boot code zeroes: the mod's variables
+  extra, extra_addr (optional) the mod's large data (the map art), a fourth section
+                    loaded inside that zeroed room, so it takes no room in the blob
   edits             [{addr, data, len, sha1, name, hook}]: new bytes at an ARM9 RAM
                     address, and the SHA-1 of the original bytes they replace
   To make room after the ARM9 binary, whatever lies there (the overlay table, overlays,
@@ -28,7 +31,7 @@ import json
 import struct
 import sys
 
-FORMAT = 1
+FORMAT = 2                          # 2: extra, extra_addr (ticket 56)
 GAME_CODE = "A6FE"                  # Final Fantasy Tactics A2 (USA): a mod description without "game" is for it
 ARM9_RAM = 0x02000000
 MODULE_PARAMS = 0xBA0               # in the ARM9 binary: autoload list, bss, compression, magic
@@ -104,7 +107,7 @@ def apply(rom, mod, hooks=True, say=print):
         raise Refusal("the ARM9 binary is compressed (a ROM tool repacked it): "
                       "decompress it with that tool, then apply this mod")
     at = arm9_off + list_s - ARM9_RAM               # the autoload list: the blob goes here
-    if list_e - list_s == 36 and u32(at + 24) == mod["blob_addr"]:
+    if list_e - list_s in (36, 48) and u32(at + 24) == mod["blob_addr"]:
         raise Refusal("this ROM already has the single-screen mod: start again from the ROM without it")
     footer = bytes(rom[arm9_off + arm9_size:arm9_off + arm9_size + 12])
     if list_e - list_s != 24 or list_e - ARM9_RAM != arm9_size or footer[:4] != struct.pack("<I", NITRO_MAGIC):
@@ -130,7 +133,11 @@ def apply(rom, mod, hooks=True, say=print):
     # --- make room after the ARM9 binary ----------------------------------------
     blob = base64.b64decode(mod["blob"])
     new_list = old_list + struct.pack("<III", mod["blob_addr"], len(blob), mod.get("bss", 0))   # bss: the game's startup zeroes it
-    tail = blob + new_list
+    extra = base64.b64decode(mod.get("extra", ""))
+    if extra:                                       # loaded after the room is zeroed: entries go in order
+        extra += bytes(-len(extra) % 4)
+        new_list += struct.pack("<III", mod["extra_addr"], len(extra), 0)
+    tail = blob + extra + new_list
     need = at + len(tail) + 12
     regions = _regions(rom, u32)
     end = max([u32(0x80)] + [e for _, e, _, _ in regions])
@@ -160,8 +167,8 @@ def apply(rom, mod, hooks=True, say=print):
     # --- append the blob as a third autoload section ------------------------------
     rom[at:at + len(tail)] = tail
     rom[at + len(tail):at + len(tail) + 12] = footer
-    p32(mp, list_s + len(blob))
-    p32(mp + 4, list_s + len(blob) + len(new_list))
+    p32(mp, list_s + len(blob) + len(extra))
+    p32(mp + 4, list_s + len(tail))
     p32(0x2C, list_s + len(tail) - ARM9_RAM)
 
     # --- the changes in the game code ----------------------------------------

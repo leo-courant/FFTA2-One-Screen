@@ -10,8 +10,9 @@
  * with some room, and each side band also covers the picture's own faded
  * edge (8 texels on the left, 16 on the right) so the extension joins clean
  * picture.  They are packed into
- * one 256x128 16-colour texture in the map's own palette, stored compressed in
- * the blob (LZ, the DS BIOS's format) and unpacked once into the variables.
+ * one 256x128 16-colour texture in the map's own palette, stored compressed
+ * (LZ, the DS BIOS's format), loaded after the mod's variables (ADR 0022) and
+ * unpacked once into them.
  * While the map is on screen the texture is copied to texture memory
  * 0x26000-0x29FFF, the unused lower part of a texture the map screen does not
  * draw from (checked empty for all 22 areas).  After the game draws the map's
@@ -38,12 +39,28 @@ static const short map_art_piece[MAP_ART_PIECES][6] = {
     /* PIECES END */
 };
 
-__asm__(".section .rodata\n.balign 4\nmap_art_lz:\n"
+/* Not in the blob: in .extra, which the game's startup code loads after the mod's
+   variables (ticket 56, ADR 0022). */
+__asm__(".section .extra,\"a\"\n.balign 4\nmap_art_lz:\n"
         ".incbin \"map_art.lz\"\n.text\n");   /* from the build folder: patch.py compiles there */
 extern const u8 map_art_lz[];
 
+#ifdef REGION_JP
+/* Japan's map screen has a texture at 0x22600-0x2A5FF that it draws whole (seen on
+   Camoa's map, ticket 58), so the place below is not unused there.  The art goes in
+   the free top of the world map's texture area instead (vram_areas' area 1, as the
+   clan line, ticket 57), in bank D, and only while the game's free list has nothing
+   there: checked before the upload and before every draw. */
+#define MAP_ART_ADDR    0x4C000
+#define MAP_ART_LCDC    ((u32 *)(0x06820000 + MAP_ART_ADDR))   /* bank D is texture 0x40000-0x5FFFF */
+#define MAP_ART_CNT     (*(volatile u8 *)0x04000243)
+#define MAP_ART_FREE()  (*(volatile u32 *)AREA_TEX == 0x2C000 && rec_free(AREA_TEX, MAP_ART_ADDR, MAP_ART_ADDR + 0x4000))
+#else
 #define MAP_ART_ADDR    0x26000
 #define MAP_ART_LCDC    ((u32 *)(0x06800000 + MAP_ART_ADDR))   /* bank B is texture 0x20000-0x3FFFF */
+#define MAP_ART_CNT     VRAMCNT_B
+#define MAP_ART_FREE()  1
+#endif
 #define MAP_ART_IMAGE   (((MAP_ART_ADDR) >> 3) | (5 << 20) | (4 << 23) | (3u << 26))   /* 256x128, 16 colours, opaque */
 #define MAP_IMAGE       0x2EE00000u
 #ifndef MAP_ART_Z
@@ -92,13 +109,15 @@ static SMALL void map_art_frame(void)
         map_art_ready = 1;
         return;
     }
+    if (!MAP_ART_FREE())
+        return;
     ov_safe(24);
-    u8 old = VRAMCNT_B;
-    VRAMCNT_B = 0x80;                       /* map to the CPU while we write */
-    u32 *d = (u32 *)(0x06820000 + (MAP_ART_ADDR - 0x20000));
+    u8 old = MAP_ART_CNT;
+    MAP_ART_CNT = 0x80;                     /* map to the CPU while we write */
+    u32 *d = MAP_ART_LCDC;
     for (int i = 0; i < 4096; i++)
         d[i] = map_art_tex[i];
-    VRAMCNT_B = old;
+    MAP_ART_CNT = old;
     map_art_up = 1;
 }
 
@@ -111,6 +130,10 @@ static SMALL int map_art_quad(int *q)
     map_art_seen = frame_no + 1;
     if (!map_art_up)
         return 1;
+    if (!MAP_ART_FREE()) {                  /* the game took the place: upload again when it is free */
+        map_art_up = 0;
+        return 1;
+    }
     const short *h = (const short *)q;
     int x0 = h[4], y0 = h[5];
     int xr = h[3 * 6 + 4] - x0, yr = h[3 * 6 + 5] - y0;   /* along s: 408 texels */

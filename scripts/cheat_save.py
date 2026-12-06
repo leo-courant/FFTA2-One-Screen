@@ -29,6 +29,7 @@ save restarts the game's opening.
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emu import boot
+import regions
 
 CHT = "work/cheats/ffta2-usa.cht"
 # gil, CP, rumors, laws, jobs unlocked, all tasks completed, all areas controlled,
@@ -54,12 +55,13 @@ def load(path):
 
 
 class AR:
-    def __init__(self, emu):
-        self.emu, self.writes = emu, 0
+    def __init__(self, emu, shift=0):
+        self.emu, self.writes, self.shift = emu, 0, shift
 
     def put(self, addr, val, size):
         if not DATA_LO <= addr < DATA_HI:
             raise SystemExit(f"write to {addr:08X} is outside the save data: refused")
+        addr += self.shift          # addresses are the USA version's; another version's save data may sit elsewhere
         m = self.emu.memory
         {4: m.write_long, 2: m.write_short, 1: m.write_byte}[size](addr, val)
         self.writes += 1
@@ -101,8 +103,10 @@ def main():
     inp, outp = sys.argv[1:3]
     pick = sys.argv[3] if len(sys.argv) > 3 else DEFAULT
     cheats = load(CHT)
-    emu = boot(inp, rom=os.environ.get("ROM", "build/ffta2-1screen.nds"), frames=1)
-    ar = AR(emu)
+    rom = os.environ.get("ROM", "build/ffta2-1screen.nds")
+    emu = boot(inp, rom=rom, frames=1)
+    shift = regions.REGIONS[regions.region_of(rom) or "us"].get("save_shift", 0)
+    ar = AR(emu, shift)
     for n in (int(x) for x in pick.split(",")):
         name, code = cheats[n]
         before = ar.writes
@@ -113,7 +117,7 @@ def main():
         lo, hi = (int(x, 16) for x in (r.split("-") + [r])[:2])
         for bit in range(lo, hi + 1):
             a = FLAG_BASE + (bit >> 3)
-            ar.put(a, emu.memory.unsigned[a] | 1 << (bit & 7), 1)
+            ar.put(a, emu.memory.unsigned[a + shift] | 1 << (bit & 7), 1)
         print(f"flags {lo:#x}-{hi:#x}", file=sys.stderr)
     prog = int(os.environ.get("PROGRESS", DEFAULT_PROGRESS))
     ar.put(0x0212D714, prog, 2)

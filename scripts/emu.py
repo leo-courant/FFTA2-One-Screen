@@ -35,7 +35,20 @@ def rom_blob(rom):
     if u32(0x4000 + 0xBA4) - u32(0x4000 + 0xBA0) < 36 or u32(lst + 24) != blob_addr(rom):
         return None
     n = u32(lst + 28)
-    return d[lst - n:lst]
+    x = rom_extra(rom)[1]
+    return d[lst - len(x) - n:lst - len(x)]
+
+
+def rom_extra(rom):
+    """The mod's large data (the map art, ticket 56): (address, bytes) of the fourth autoload
+    section, which loads inside the variables' room; (0, b"") when the build has none."""
+    d = open(rom, "rb").read(0x4000 + 0x130000)
+    u32 = lambda o: int.from_bytes(d[o:o + 4], "little")
+    lst = 0x4000 + u32(0x4000 + 0xBA0) - 0x02000000
+    if u32(0x4000 + 0xBA4) - u32(0x4000 + 0xBA0) < 48 or u32(lst + 24) != blob_addr(rom):
+        return 0, b""
+    n = u32(lst + 40)
+    return u32(lst + 36), d[lst - n:lst]
 
 
 def rom_bss(rom):
@@ -98,6 +111,9 @@ def boot(state=None, rom="rom/ffta2.nds", frames=3):
             at, n = rom_bss(rom)
             for i in range(0, n, 4):
                 emu.memory.write_long(at + i, 0)
+            at, x = rom_extra(rom)              # and its large data, loaded into that room
+            for i in range(0, len(x), 4):
+                emu.memory.write_long(at + i, int.from_bytes(x[i:i+4], "little"))
             # and re-apply the code patches (hooks) the state's RAM predates, or undo the
             # ones it carries that this ROM lacks (patch.py --no-hooks, ticket 02)
             R = regions.REGIONS[region(rom)]

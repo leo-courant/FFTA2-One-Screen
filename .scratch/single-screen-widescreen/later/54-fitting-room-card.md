@@ -6,7 +6,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05).
 
-**Status:** built (2026-12-05), waiting for the user's look on the Deck
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), waiting for the user's look on the Deck
 
 - [x] Item list: card and list don't overlap (or no card), Deck and 16:9 (on the Deck the card lies on the list's empty left rim, 11 px; see Built)
 - [x] Unit picker: nothing of the portrait shows, with a tall-eared unit too

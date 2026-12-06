@@ -65,6 +65,19 @@ before `to_battle.sh` (with `states/eu/p_battle.dst` as its state argument), `to
 Run anything that saves in-game alone: two emulator runs on the same ROM share its battery file, and a save made while
 another run writes it comes out unreadable ("cannot be accessed").
 
+## Japan (ticket 58)
+
+The same again with `STATES=states/jp SAVES=saves/jp ROM=build/ffta2-jp.nds`. What differs:
+
+- `to_saves.sh` has Japan's own inputs for the tutorial battle and the scenes up to the first world map (it reads the
+  version from `ROM`); the states before it (`t_title.dst` to `p_battle.dst`) were made by hand with `to_battle.sh`'s inputs.
+- The save data in memory sits 0xF40 higher than USA's, with the same layout (`save_shift` in `scripts/regions.py`).
+  `cheat_save.py` adds it by itself; a `p...` write in a walk needs it by hand, and `solo_menus.sh`'s battle-won
+  write is USA's (Japan: `p0212E736=810`, and about 69 presses to the quest report).
+- Japan's auction has one more step (the token shop), so `to_late.sh`'s `l_auction_*` states are one step earlier
+  than their names say.
+- The save file is 32 KB (USA and Europe: 64 KB).
+
 ## Seeing the mod's screen: `scripts/solo.py`
 
 `scripts/solo.py STATE SCRIPT OUTDIR` gives the gameplay screen exactly as widescreen shows it,

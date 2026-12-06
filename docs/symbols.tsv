@@ -65,6 +65,7 @@ address	kind	name	note
 0x02143e20	data	mod_blob	old main heap start; the mod's code blob is loaded here (third autoload section); its variables follow at 0x0214BE20 (ADR 0017)
 0x0215b000	data	game_heaps	the game's ten NNS expanded heaps ("EXPH" heads) sit at fixed addresses from here to 0x02340000, whatever the heap start literal says; 0x02143E20-0x0215B000 is never used by the game (scripts/heap_free.py, ADR 0017)
 0x0212f048	data	battle_tex_heap	pointer to the battle texture heap record { start, size, free list, used list }; nodes { prev, next, start, size } (ADR 0008)
+0x0212f12c	data	vram_areas	the scene's 15 video memory areas, 20 bytes each: { start, size, free list, used list, id }, nodes { prev, next, start, size } as the battle heap's; set by vram_scene_setup. On the world map (modes 4-8, 10): area 1 = textures 0x2C000-0x59FFF (filled from the bottom, about 110 KB free at the top), area 13 = textures 0-0x2BFFF (the map pictures), area 8 = textures 0x5A000-0x5FFFF, area 14 = texture palettes 0x2E00-0x3FFF (ticket 57)
 0x020a23b8	func	tex_heap_alloc	battle texture heap: first free block that fits, carved from its front
 0x020a2458	func	tex_heap_alloc_exact	battle texture heap: first free block of exactly the size
 0x020a24f8	func	tex_heap_free	battle texture heap: moves a used block back to the free list
@@ -170,3 +171,4 @@ address	kind	name	note
 0x0204cb50	func	text_line_x_of	text line list (head via the word at 0x0204CB80; node: next +4, id +8, x +10, y +12): x of the line with id r0
 0x0204cd80	func	text_line_y_of	y of the text line with id r0 (list head via the word at 0x0204CDB0); only caller choice_marks_draw
 0x02126000	data	game_frame_count	counts the game's frames (one per ui_draw_pass); with the vblank count 0x023FFC3C (BIOS area, not in the decompile) between two savestates it gives the frame rate on any emulator (ticket 50)
+0x0213e0c8	data	auction_state	overlay 4 (auction): +8 points to the auction's state; there a pointer at +0xA18 (Japan +0xA1C) is set while the bidding field is up, through every stage. Literal words holding this address at 0x0213A1DC and 0x0213DC24. Japan's signal that bids are being placed: its overlay never moves the 3D engine (ticket 58)

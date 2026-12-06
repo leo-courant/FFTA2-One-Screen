@@ -26,7 +26,9 @@ REGIONS = {
     "jp": {"code": "A6FJ", "name": "Japan", "rom": "rom/ffta2-jp.nds",
            "rom_sha1": "2b640ad9c7e6c5945bd93c2d9b24b657acfda1bc",
            "arm9_sha1": "e79abace36edae02cbbeb39a929b64e550151b49",
-           "blob_addr": 0x02143C20, "arena_lo": 0x02007F40},
+           "blob_addr": 0x02143C20, "arena_lo": 0x02007F40,
+           # the save data in memory (USA 0x0212B000-0x0212E400) has the same layout 0xF40 higher (ticket 58)
+           "save_shift": 0xF40},
 }
 BY_CODE = {r["code"]: k for k, r in REGIONS.items()}
 
@@ -78,7 +80,8 @@ class Addr:
 
 def header(region):
     """src/hook.c's addresses for this version, as C macros."""
-    out = ["/* made by scripts/regions.py from docs/regions.tsv: %s */" % REGIONS[region]["name"]]
+    out = ["/* made by scripts/regions.py from docs/regions.tsv: %s */" % REGIONS[region]["name"],
+           "#define REGION_%s 1    /* for a record's field that sits elsewhere in this version */" % region.upper()]
     for us, there, name in table():
         v = us if region == "us" else there.get(region)
         if v is not None:               # one not found yet fails the compile only if hook.c uses it

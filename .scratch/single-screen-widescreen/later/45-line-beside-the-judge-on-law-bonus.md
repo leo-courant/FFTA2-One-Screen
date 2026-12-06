@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-05, Deck, release build of 2026-12-04).
 
-**Status:** built (2026-12-05), waiting for the user's look on the Deck
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05), waiting for the user's look on the Deck
 
 - [x] No line beside the judge on Law Bonus, Deck size; 16:9 checked; 4:3: the line was there too and is gone (see "4:3" below)
 

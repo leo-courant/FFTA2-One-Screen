@@ -24,7 +24,7 @@ rig: refuses to run while any melonDS runs."""
 import os, shlex, shutil, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from emu import BLOB_ADDR, rom_blob, rom_bss
+from emu import BLOB_ADDR, rom_blob, rom_bss, rom_extra
 
 ARM9_SIZE = 0x121660        # the static ARM9 binary, 0x02000000.. (as in emu.py)
 HEAP_LITERAL = 0x7F44       # keep the state's heap start
@@ -42,6 +42,8 @@ def inject(state, rom, state_rom):
     d[at:at + len(blob)] = blob
     b_at, b_n = rom_bss(rom)                    # and its variables start at zero (ADR 0017)
     d[ram + b_at - 0x02000000:ram + b_at - 0x02000000 + b_n] = bytes(b_n)
+    x_at, x = rom_extra(rom)                    # and its large data (the map art), loaded into that room
+    d[ram + x_at - 0x02000000:ram + x_at - 0x02000000 + len(x)] = x
     new = open(rom, "rb").read()[0x4000:0x4000 + ARM9_SIZE]
     old = open(os.path.join(HERE, "..", "rom", "ffta2.nds"), "rb").read()[0x4000:0x4000 + ARM9_SIZE]
     mod = open(state_rom, "rb").read()[0x4000:0x4000 + ARM9_SIZE]

@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Asked for by the user while playing (2026-12-05). **Previews first**, the user decides.
 
-**Status:** built (2026-12-05) at 7/8, the user's choice; on the Deck (sha1 1b1ecc3d; save backed up as `.sav.bak-t55`), waiting for the user's look. Previews: http://localhost:8765/t55/ (`preview/t55/`)
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-05) at 7/8, the user's choice; on the Deck (sha1 1b1ecc3d; save backed up as `.sav.bak-t55`), waiting for the user's look. Previews: http://localhost:8765/t55/ (`preview/t55/`)
 
 - [x] Previews at Deck size of a battle unit panel and a dialogue bubble at two or three sizes, for the user (full size, 7/8, 3/4; melonDS at 8x)
 - [x] If one is chosen: built for the battle info cards and the speech bubbles (with their text and portraits), Deck and 16:9; 4:3 unchanged. The clan menus' unit cards stay full size (see below)

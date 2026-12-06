@@ -124,18 +124,23 @@ def build_blob(defines, region):
         "-Wall", "-I", out, "-Wl,-T," + ld] +
         ["-D%s=%d" % kv for kv in defines.items()] + [
         os.path.join(ROOT, "src", "hook.c"), "-o", elf])
-    subprocess.check_call(zig + ["objcopy", "-O", "binary", elf, binf])
-    blob = open(binf, "rb").read()
+    # the blob is .text; .extra (big read-only data, after the variables) is loaded apart from it
+    extraf = os.path.join(out, "hook-extra.bin")
+    subprocess.check_call(zig + ["objcopy", "-O", "binary", "-j", ".text", elf, binf])
+    subprocess.check_call(zig + ["objcopy", "-O", "binary", "-j", ".extra", elf, extraf])
+    blob, extra = open(binf, "rb").read(), open(extraf, "rb").read()
     used = len(blob)
     assert used <= BLOB_RESERVE, "blob too big (%d bytes; --reserve)" % used
     sym = {l.split()[2]: int(l.split()[0], 16) for l in subprocess.run(
         ["nm", elf], capture_output=True, text=True, check=True).stdout.splitlines() if len(l.split()) == 3}
     bss = sym["bss_end"] - sym["bss_start"]
-    assert sym["bss_start"] == BLOB_ADDR + BLOB_RESERVE and bss <= BSS_ROOM, "variables too big (%d bytes; BSS_ROOM)" % bss
+    assert len(extra) == sym["extra_end"] - sym["extra_start"] and sym["extra_start"] == sym["bss_end"]
+    assert sym["bss_start"] == BLOB_ADDR + BLOB_RESERVE and bss + len(extra) <= BSS_ROOM, \
+        "variables too big (%d bytes, and %d of data after them; BSS_ROOM)" % (bss, len(extra))
     # always the same size: what the mod moves inside the ROM then stays put between builds,
     # and test savestates (which remember where the game's files are) keep working
     blob += b"\0" * (BLOB_RESERVE - used)
-    return blob, used, bss
+    return blob, used, bss, extra, sym["extra_start"]
 
 
 def parse_size(text):
@@ -203,7 +208,7 @@ def main():
     elif (side or vert) and not args.no_map_art:
         print("note: no %s, so the map of Ivalice keeps the game's sea at its edges "
               "(scripts/map_art_dump.py, map_art_outpaint.py, map_art_pack.py make it)" % os.path.relpath(MAP_ART, ROOT))
-    blob, used, bss = build_blob({"VIEW_W": vw, "VIEW_H": vh, "NUDGE_X": nudge[0], "NUDGE_Y": nudge[1],
+    blob, used, bss, extra, extra_addr = build_blob({"VIEW_W": vw, "VIEW_H": vh, "NUDGE_X": nudge[0], "NUDGE_Y": nudge[1],
                        "SIDE_MARGIN": side, "V_MARGIN": vert, "HUD_TEX_SIZE": HUD_TEX_SIZE,
                        "TALL_W": tw, "TALL_H": th,
                        # battle cards, speech bubbles and their portraits at 7/8 on the wide screen
@@ -309,10 +314,12 @@ def main():
     put(g(0x020E81FC), asm("bl 0x%x" % (BLOB_ADDR + 76), g(0x020E81FC)), asm("bl 0x%x" % g(0x02004B68), g(0x020E81FC)))
 
     # the layout renderer skips pieces outside 0..256 x 0..192; allow the margins
-    put(g(0x020B145C), asm("cmp r0, #%d" % (256 + side), 0), asm("cmp r0, #0x100", 0))
-    put(g(0x020B146C), asm("cmn r0, #%d" % side if side else "cmp r0, #0", 0), asm("cmp r0, #0", 0))
-    put(g(0x020B1460), asm("cmplt r2, #%d" % (192 + 2 * vert), 0), asm("cmplt r2, #0xc0", 0))
-    put(g(0x020B1474), asm("cmngt r0, #%d" % (2 * vert) if vert else "cmpgt r0, #0", 0), asm("cmpgt r0, #0", 0))
+    # (Japan's renderer is an older one without the check: nothing to change, ticket 58)
+    if region != "jp":
+        put(g(0x020B145C), asm("cmp r0, #%d" % (256 + side), 0), asm("cmp r0, #0x100", 0))
+        put(g(0x020B146C), asm("cmn r0, #%d" % side if side else "cmp r0, #0", 0), asm("cmp r0, #0", 0))
+        put(g(0x020B1460), asm("cmplt r2, #%d" % (192 + 2 * vert), 0), asm("cmplt r2, #0xc0", 0))
+        put(g(0x020B1474), asm("cmngt r0, #%d" % (2 * vert) if vert else "cmpgt r0, #0", 0), asm("cmpgt r0, #0", 0))
 
     # a mirrored layout piece's texture range: the game shifts both ends half a texel back, so
     # an emulator drawing at a higher resolution samples the column beyond the piece's art
@@ -329,6 +336,8 @@ def main():
            "view": [vw, vh], "nudge": list(nudge), "game": R["code"], "game_name": R["name"],
            "rom_sha1": R["rom_sha1"], "arm9_sha1": R["arm9_sha1"],
            "blob_addr": BLOB_ADDR, "blob": base64.b64encode(blob).decode(), "bss": BSS_ROOM, "edits": edits}
+    if extra:
+        mod.update(extra_addr=extra_addr, extra=base64.b64encode(extra).decode())
     if args.json:
         json.dump(mod, open(args.json, "w"), indent=1)
     try:
@@ -336,8 +345,9 @@ def main():
     except Refusal as r:
         sys.exit("not applied: %s" % r)
     open(args.dst, "wb").write(out)
-    print("wrote %s (view %dx%d, nudge %d,%d; blob %d of %d bytes used, variables %d of %d%s)"
-          % (args.dst, vw, vh, nudge[0], nudge[1], used, BLOB_RESERVE, bss, BSS_ROOM, "; map art" if art else ""))
+    print("wrote %s (view %dx%d, nudge %d,%d; blob %d of %d bytes used, variables %d%s of %d%s)"
+          % (args.dst, vw, vh, nudge[0], nudge[1], used, BLOB_RESERVE, bss,
+             " + %d of data" % len(extra) if extra else "", BSS_ROOM, "; map art" if art else ""))
 
 
 def symbol_names():

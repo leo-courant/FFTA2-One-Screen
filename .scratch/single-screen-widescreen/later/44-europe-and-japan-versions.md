@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Asked for by the user (2026-12-04).
 
-**Status:** Europe done (2026-12-04), waiting for the user's look in melonDS. Japan not started: split into its own ticket.
+**Status:** done, approved by the user (2026-12-06). Was: Europe done (2026-12-04), waiting for the user's look in melonDS. Japan is ticket 58 (started 2026-12-06: it builds and runs through the first battle; much closer to USA than the notes below expected).
 
 - [x] Addresses come from one table per version, not from constants in `src/hook.c` and `scripts/patch.py` (ADR 0019)
 - [x] The patcher picks the version from the game code and refuses the others by name
