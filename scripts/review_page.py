@@ -26,6 +26,36 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (61, "Thin line through the target's portrait",
+     "Battle: choose an action and a target; the target's portrait, bottom right (and a speech bubble with its speaker on the right)", [
+        ("Deck size (melonDS 8x), close up. The wolf as the target of Cure (your tomato is not in a test save): "
+         "the line through its snout, then none", "preview/t61/wolf_before.png", "preview/t61/wolf_after.png",
+         (980, 480, 1280, 800)),
+        ("Same, the whole screen", "preview/t61/wolf_before.png", "preview/t61/wolf_after.png"),
+        ("A human target (Luso, Attack), Deck size: no line here before either; the portrait the same",
+         "preview/t61/luso_deck_before.png", "preview/t61/luso_deck_after.png", (960, 440, 1280, 800)),
+        ("Same, 16:9 (1920x1080)", "preview/t61/luso_16x9_before.png", "preview/t61/luso_16x9_after.png",
+         (1440, 594, 1920, 1080)),
+        ("Same, 4:3 (melonDS at 1280x800)", "preview/t61/luso_4x3_before.png", "preview/t61/luso_4x3_after.png",
+         (960, 440, 1280, 800)),
+        ("A speech bubble whose speaker is on the right (the same kind of portrait, drawn facing left): unchanged",
+         "preview/t61/story_before.png", "preview/t61/story_after.png", (1040, 30, 1280, 340)),
+    ]),
+    (62,"World map: the figure stands on its area again",
+     "Map of Ivalice (zoomed out), late save: the figure, the quest balloons, the cursor and the place name", [
+        ("Deck. Standing on the area below the selected one: the figure, the balloons, the cursor and the place "
+         "name sat about 15 game pixels above their areas (the mod slides the map down here and they stayed)",
+         "preview/t62/deck_r0_before.png", "preview/t62/deck_r0_after.png"),
+        ("Deck, right after moving one area up (as in your second screenshot)",
+         "preview/t62/deck_m2_before.png", "preview/t62/deck_m2_after.png"),
+        ("Deck, an area at the map's left side: there the map also slides sideways, and they now follow both ways",
+         "preview/t62/deck_r6_before.png", "preview/t62/deck_r6_after.png"),
+        ("melonDS, Deck size", "preview/t62/melon_before.png", "preview/t62/melon_after.png"),
+        ("16:9, right after the move", "preview/t62/16x9_m2_before.png", "preview/t62/16x9_m2_after.png"),
+        ("The unmodified game (its lower screen) beside the fix's middle 4:3 part, same moment: everything at the "
+         "same place on the map", "preview/t62/game_m2.png", "preview/t62/after_m2_crop.png", None,
+         ("UNMODIFIED GAME", "AFTER")),
+    ]),
     (60, "Thin line through the target's card", "Battle: choose an action and a target; the target's card, bottom right", [
         ("Deck size (melonDS 8x), close up. Test battle with the card one pixel left of where it usually lands here "
          "(the place your tomato's card was): the line, then none", "preview/t60/deck_before.png", "preview/t60/deck_after.png",

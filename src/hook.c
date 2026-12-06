@@ -2672,6 +2672,7 @@ struct rect { short x0, y0, x1, y1, shift, dy; };
 static struct rect prev_rects[], moved_rects[];
 static int moved_count;
 static int prev_count;
+static SMALL const struct rect *on_ground(int x, int y);
 
 /* ---- smaller cards, bubbles and portraits (ticket 55) -----------------------
  * At the view's scale the portraits' pixels show.  On the wide screen a battle
@@ -2749,13 +2750,22 @@ SMALL void sprite_fix(void)
     int y = 96 - sdiv((m[13] - oy) * 96, wy);
     /* this frame's panels first, then last frame's (one drawing pass can span both);
        near the top only, but anywhere in the bazaar (the cursor of its Yes/Cancel box) */
-    for (int i = 0; i < moved_count + prev_count; i++) {
+    const struct rect *g = 0;
+    int on_panel = 0;
+    for (int i = 0; i < moved_count + prev_count && !g; i++) {
         const struct rect *r = i < moved_count ? &moved_rects[i] : &prev_rects[i - moved_count];
-        if ((r->shift || r->dy) && (r->y1 <= 48 || bazaar_rows) && x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1) {
-            m[12] += (r->shift * wx) >> 7;
-            m[13] -= sdiv(r->dy * wy, 96);
-            return;
+        if (x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1) {
+            if ((r->shift || r->dy) && (r->y1 <= 48 || bazaar_rows))
+                g = r;
+            on_panel = 1;
         }
+    }
+    /* on no panel: on the map, which the mod may have slid (ticket 62) */
+    if (!on_panel)
+        g = on_ground(x, y);
+    if (g) {
+        m[12] += (g->shift * wx) >> 7;
+        m[13] -= sdiv(g->dy * wy, 96);
     }
 }
 
@@ -3072,6 +3082,7 @@ static int moved_count;
    on the ground and not panels of the screen, go where it went. */
 static struct rect ground, prev_ground;
 static u8 ground_set, prev_ground_set;
+static u32 ground_frame;        /* the frame the ground was last drawn in */
 
 static SMALL void rects_new_frame(void)
 {
@@ -3094,6 +3105,24 @@ static SMALL void rects_new_frame(void)
         d[i] = f[i];
     prev_ground_set = ground_set;
     ground_set = 0;
+}
+
+/* The ground, when the mod slid it and the point (x, y) of the 4:3 screen lies on it:
+   what the game places on the map itself without a layout object goes where the map
+   went.  The map of Ivalice slides down to the view's bottom edge where its picture
+   ends less than that far below the 4:3 picture (around Camoa 3 pixels below it, so
+   15 down on the Deck), and its sprites
+   (the clan's figure, the quest balloons, the area cursor: sprite_fix) and its place
+   names (text lines: text_line_x) stayed behind, above their area (ticket 62).
+   Callers ask only for points on no moved panel.  This frame's ground, or last
+   frame's (the map draws at 30 Hz), and none once it has not been drawn for a few
+   frames: prev_ground is kept while nothing is drawn. */
+static SMALL const struct rect *on_ground(int x, int y)
+{
+    const struct rect *r = ground_set ? &ground : prev_ground_set && ground_frame + 3 > frame_no ? &prev_ground : 0;
+    if (r && (r->shift || r->dy) && x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1)
+        return r;
+    return 0;
 }
 
 /* Objects are drawn as trees: FUN_020b2ff0 draws a root with an identity
@@ -3317,6 +3346,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         ground.shift = (short)shift;
         ground.dy = (short)dy;
         ground_set = 1;
+        ground_frame = frame_no;
     } else if (!depth && !bare) {
         /* as wide as the 4:3 picture (a still picture, the title's copyright
            line), or well clear of both sides and centred on it (the title
@@ -3943,6 +3973,13 @@ SMALL int text_line_x(int x, int y)
             text_dy = prev_rects[i].dy;
             return x + prev_rects[i].shift;
         }
+    /* on no panel: on the map, which the mod may have slid (the map of Ivalice's place
+       names, ticket 62) */
+    const struct rect *g = on_ground(x, y);
+    if (g) {
+        text_dy = g->dy;
+        x += g->shift;
+    }
     return x;
 }
 

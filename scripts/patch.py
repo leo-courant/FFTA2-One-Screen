@@ -328,6 +328,13 @@ def main():
     # the art.  At the DS's resolution a piece drawn at its art's size shows the same texels.
     for a, rn in ((0x020B0828, "r1"), (0x020B0840, "r1"), (0x020B0864, "r1"), (0x020B0874, "r0")):
         put(g(a), asm("sub r0, %s, #0" % rn, 0), asm("sub r0, %s, #0x800" % rn, 0))
+    # the same in portrait_tile_draw: a mirrored portrait (the target's in battle, a speaker on
+    # the right) showed the column beyond a tile's art along the tile's right edge (ticket 61).
+    # The near end is not shifted, and the far end only 1/16 texel (the least the 12.4 texcoord
+    # holds): one texel per DS pixel at any resolution, as an unmirrored portrait has, where
+    # half a texel at the far end drew each tile's first column half wide when upscaled.
+    put(g(0x020A439C), asm("subne r5, sb, #0", 0), asm("subne r5, sb, #0x800", 0))
+    put(g(0x020A43A0), asm("subne sb, r4, #0x100", 0), asm("subne sb, r4, #0x800", 0))
 
     # --- 3D banner: draw just before the game swaps buffers ----------------
     put(g(0x0201E274), asm("bl 0x%x" % (BLOB_ADDR + 40), g(0x0201E274)), asm("bl 0x%x" % g(0x01FFB51C), g(0x0201E274)))

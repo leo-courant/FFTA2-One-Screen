@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, around 14:52).
 
-**Status:** ready-for-agent
+**Status:** in progress (2026-12-06)
 
 - [ ] The fault seen and described: which frames, what goes wrong (a jump, a flash of the 4:3 layout, a wrong scale, missing edges)
 - [ ] The zoom in and the zoom out smooth on Deck and 16:9, compared frame by frame with the unmodified game; 4:3 unchanged
