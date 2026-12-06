@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 19:22).
 
-**Status:** ready-for-agent
+**Status:** in progress (2026-12-06)
 
 - [ ] The highlighted piece's ability rows shown for each kind (a weapon, a shield, a helm, a body armour, an accessory), in the unit's pieces and in the item list, on Deck and 16:9; 4:3 unchanged
 - [ ] A piece that teaches nothing still shows the card alone; one with one, two and three abilities shows that many rows

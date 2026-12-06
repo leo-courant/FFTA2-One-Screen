@@ -4,7 +4,7 @@
 
 **Blocked by:** None. A wish from the user while playing (2026-12-06).
 
-**Status:** in progress (2026-12-06, review round 1). Round 0 built 2026-12-06; preview http://localhost:8766/review/#t66
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look (review round 1: the ability boxes spaced apart). Preview http://localhost:8766/review/#t66
 
 - [x] Buy list: the highlighted item's abilities readable without Item Info, updated as the cursor moves (an item with no abilities, one, and the most seen), Deck and 16:9; 4:3 unchanged
 - [x] The stats shown there now, Item Info and its jobs page (ticket 53), and the Fitting Room (ticket 54) unchanged
@@ -69,3 +69,16 @@ The user asked what an item with four or five abilities would look like. None ex
 The user, on the 3-ability picture (Buy, Deck size): "can we space them out a bit better". With a crop of that picture (`shots/review/t66_round1.png`, 1070x320, from the review page's AFTER half): the two cells of the first line touch each other (no gap between them), and the third cell, centred under them, touches both from below. The three read as one block.
 
 Wanted: visible gaps between the cells, side by side and between the lines, so each ability reads as its own box. Keep them clear of the list above and of the units and the bottom bar below; check with 1, 2 and 3 abilities, on Deck and 16:9.
+
+### Round 1 built (2026-12-06)
+
+- `shop_draw` (`src/hook.c`): `SHOP_GAP_X` 12 px between the two boxes of a line (was 4) and `SHOP_GAP_Y` 6 px between the lines (was 1); the pair stays centred on the view (x centre ± 126), the third centred under them. First line unchanged (y `2*edge_py + 119`, under the Gil box); the second moves down 5 px and now ends 5 px above the view's bottom edge on both presets (Deck y 192-223 of 228, 16:9 y 180-211 of 216). The boxes and their source rows are as before.
+- Clear of: the list above (Deck list ends y 131, rows from 155; Japan's taller list ends about y 140), the Gil box (ends y 153), the L/R hint (x 0-94; the third box starts at x 126, as before) and the B hint on the right. The units on the shop floor stay above the rows, as before.
+- Blob size unchanged on the Deck and 16:9 (29760 / 29000). 4:3: behaviour unchanged (`shop_list` is never set when `wide_x` is 4096); its binary differs from before by the new constants only (+4 bytes).
+
+Checks:
+- `solo.py` on `states/s_shop.dst`, Deck and 16:9 (SCALE=5), before (HEAD) and after: Bludgeons with three (Rod), one (White Staff, Leather Knuckles) and two (Lamia Harp) abilities, Edged Weapons and Items (description box, nothing taught: unchanged), Sell with three. Europe (`states/eu/s_shop.dst`) and Japan (`states/jp/s_shop.dst`) Deck: three, one, two; clear of the list and hints.
+- `vram_guard.py` silent on the shop walk (Buy, Item Info, Sell). `test_modpatch.py` passes.
+- Builds in `build/t66r1/`.
+
+Preview: http://localhost:8766/review/#t66 (six pairs: Deck three, two, one, Sell three; 16:9 three, two; pictures in `preview/t66/`).

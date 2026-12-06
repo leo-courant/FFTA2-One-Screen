@@ -449,13 +449,16 @@ static u8 item_side;
    tile at row 1, column 0 is 0x46 there, in every region; Item Info and its jobs
    page cover it).  Its rows (one per ability, 32 px, x 22-136 from y 96: icon and
    name, the AP and bar, the job's tag) are shown opaque at 1:1 under the list, in
-   the description box's place, two to a line and a third centred under them.  The
+   the description box's place, two to a line and a third centred under them, with
+   gaps between them so each reads as its own box (the user, round 1).  The
    description box is put away while there is a row (eq_put_away) and stays for an
    item that teaches nothing (a potion's text is all there is to know about it).
    Widescreen only.  shop_list: the list is up (the overlay stays on through it);
    shop_rows: the highlighted item's filled rows, 0..3. */
 #define SHOP_SHEET  (SHEET_TILE == 0x46)
 #define SHOP_Y      119                   /* under the Gil box, which overlaps the description box's top */
+#define SHOP_GAP_X  12                    /* between the two rows of a line */
+#define SHOP_GAP_Y  6                     /* between the lines: the third ends 5 px over the view's bottom */
 static u8 shop_list, shop_rows;
 static u8 eq_fit;                         /* the item list is the Fitting Room's (see layout_obj_begin) */
 static u8 ov_solid;                       /* overlay quads drawn opaque */
@@ -1132,8 +1135,8 @@ static SMALL void shop_draw(void)
     hold_layer = ov_solid = 1;              /* side by side: one layer; opaque, as Change Equipment's */
     for (int k = 0; k < shop_rows; k++) {
         int line = k >> 1, two = line ? 0 : shop_rows > 1;
-        int x = edge_px + 128 - (two ? 116 : 57) + 118 * (k & 1);
-        ov_quad(x, 2 * edge_py + SHOP_Y + 32 * line, 22, 96 + 32 * k, 136, 127 + 32 * k);
+        int x = edge_px + 128 - (two ? 114 + SHOP_GAP_X / 2 : 57) + (114 + SHOP_GAP_X) * (k & 1);
+        ov_quad(x, 2 * edge_py + SHOP_Y + (31 + SHOP_GAP_Y) * line, 22, 96 + 32 * k, 136, 127 + 32 * k);
     }
     hold_layer = ov_solid = 0;
 }

@@ -47,19 +47,16 @@ PAIRS = [
         ("Deck, after the book closes: back on the region map, as before", "preview/t67/deck_map_before.png",
          "preview/t67/deck_map_after.png"),
     ]),
-    (66, "Shop: what the highlighted item teaches, under the buy and sell lists",
+    (66, "Shop: what the highlighted item teaches, under the buy and sell lists (round 1: the boxes spaced apart)",
      "Any shop: Buy (or Sell), move the cursor through the list and change category with left/right", [
-        ("Deck, Buy, an item that teaches three abilities, the most any item can (the game's item table has three slots; 55 of its 412 items fill all three): its ability rows (as Item Info shows them) take the "
-         "description box's place, two to a line and the third under them",
+        ("Deck, Buy, an item that teaches three (the most any item can): a gap now between the two boxes "
+         "side by side and between the lines, so each ability is its own box",
          "preview/t66/rod_before.png", "preview/t66/rod_after.png"),
-        ("Same list, an item that teaches one", "preview/t66/saber_before.png", "preview/t66/saber_after.png"),
-        ("An item that teaches nothing (a potion): the description box stays",
-         "preview/t66/potion_before.png", "preview/t66/potion_after.png"),
-        ("Sell, an item that teaches three", "preview/t66/sell1_before.png", "preview/t66/sell1_after.png"),
-        ("Item Info (R) itself: unchanged", "preview/t66/info_potion_before.png",
-         "preview/t66/info_potion_after.png"),
-        ("16:9 (1920x1080), the three-ability item", "preview/t66/rod_16x9_before.png",
-         "preview/t66/rod_16x9_after.png"),
+        ("Deck, an item that teaches two", "preview/t66/harp_before.png", "preview/t66/harp_after.png"),
+        ("Deck, an item that teaches one: unchanged", "preview/t66/staff_before.png", "preview/t66/staff_after.png"),
+        ("Deck, Sell, an item that teaches three", "preview/t66/sell_before.png", "preview/t66/sell_after.png"),
+        ("16:9 (1920x1080), three", "preview/t66/rod_169_before.png", "preview/t66/rod_169_after.png"),
+        ("16:9, two", "preview/t66/harp_169_before.png", "preview/t66/harp_169_after.png"),
     ]),
     (64, "Scrolled lists: each row's name on its row, the selected one on the bar",
      "Bazaar, recipe list: scroll down past the fifth recipe; Change Jobs: scroll down the job list", [
