@@ -4,7 +4,7 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t67
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD b529b94, sha1 5e77122e). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t67
 
 - [x] Completing a story moment: the journal page and its new entry show on the one screen for as long as the game shows them, Deck and 16:9 (and 4:3 if it shows black there too)
 - [x] Back to the gameplay screen, at the right moment, when the game's next scene starts

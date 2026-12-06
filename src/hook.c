@@ -3288,6 +3288,27 @@ static SMALL __attribute__((noinline)) int eq_put_away(void *obj, const short *b
     return 1;
 }
 
+/* An object without pieces is judged by its origin (a text label, a holder the size of the
+   screen).  One that has no piece list at all (+0x24) and a pivot of its own (+0x6C) draws a
+   picture itself and is turned about that picture's middle: it is on a panel only if its middle
+   is too.  A region's picture begins at its top-left corner, which on some regions (a port
+   region's, at 36,36) lies inside the region's emblem in the top-left corner: it slid away with
+   the emblem, 55 left and 18 up on the Deck, and the figure, the cursor and the balloons stayed
+   where the game put them (ticket 69).  Asked only once the origin is on a panel, and out of
+   line: layout_obj_begin runs for every object every frame, and in battle the game's frames
+   are close to full (ticket 63) */
+static SMALL __attribute__((noinline)) int middle_off(const void *obj, const struct layout_slot *e,
+                                                       const struct rect *r)
+{
+    if (*(void *const *)((const char *)obj + 0x24))
+        return 0;
+    int px = *(const short *)((const char *)obj + 0x6C), py = *(const short *)((const char *)obj + 0x6E);
+    if (px == 128 && py == 96)
+        return 0;
+    int x = e->base + px, y = e->base_y + py;
+    return x < r->x0 || x >= r->x1 || y < r->y0 || y >= r->y1;
+}
+
 SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
 {
     struct layout_slot *e = 0, *oldest = &layout_slots[0];
@@ -3402,20 +3423,23 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
     }
     if (!depth && !jobs_list && !abil_list && !bz_holder && !scaled) {
         /* an object that sat inside a window or a moved panel last frame goes
-           where that went; one without pieces is judged by its origin */
+           where that went; one without pieces is judged by its origin (and middle_off) */
         for (int i = 0; i < prev_count && !w; i++) {
             const struct rect *r = &prev_rects[i];
             if (bare ? e->base >= r->x0 && e->base < r->x1 && e->base_y >= r->y0 && e->base_y < r->y1
                      : e->box[0] >= r->x0 && e->box[2] <= r->x1 && e->box[1] >= r->y0 && e->box[3] <= r->y1)
                 w = r;
         }
+        if (w && bare && middle_off(obj, e, w))
+            w = 0;
     }
     int is_ground = !depth && !bare && e->box[0] <= 2 && e->box[1] <= 2 && e->box[2] >= 254 && e->box[3] >= 190 &&
                     (e->box[2] - e->box[0] > 264 || e->box[3] - e->box[1] > 200);
     if (!w && !depth && !is_ground && prev_ground_set) {
         const struct rect *r = &prev_ground;
         /* an object without pieces is a holder for children (the report's quest nodes) */
-        if (bare ? e->base >= r->x0 && e->base < r->x1 && e->base_y >= r->y0 && e->base_y < r->y1
+        if (bare ? e->base >= r->x0 && e->base < r->x1 && e->base_y >= r->y0 && e->base_y < r->y1 &&
+                   !middle_off(obj, e, r)
                  : e->box[0] > 2 && e->box[2] < 254 && e->box[1] > 2 && e->box[3] < 190 &&
                    e->box[0] >= r->x0 && e->box[2] <= r->x1 && e->box[1] >= r->y0 && e->box[3] <= r->y1)
             w = r;

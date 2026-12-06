@@ -4,12 +4,12 @@
 
 **Blocked by:** None. Found by the user while playing (2026-12-06, 19:23).
 
-**Status:** ready-for-agent
+**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look. Preview: http://localhost:8766/review/#t69 (`preview/t69/`)
 
-- [ ] Compared with the unmodified game (4:3, `PLAIN=1`) on the same region map: the figure, the cursor, the quest balloons, the exit arrows and the X marks at the same places relative to the area's map, on Deck and 16:9; 4:3 unchanged
-- [ ] Checked on at least two regions, with the cursor moved to several places, and after zooming in from the map of Ivalice and after moving between regions
-- [ ] Checked on both the Deck's build (4c3e019) and HEAD: ticket 62 changed how sprites follow the map of Ivalice, which is drawn faded behind the region map
-- [ ] Before-and-after pictures for the user (`scripts/review_page.py`, `#t69`)
+- [x] Compared with the unmodified game (4:3, `PLAIN=1`) on the same region map: the figure, the cursor, the quest balloons, the exit arrows and the X marks at the same places relative to the area's map, on Deck and 16:9; 4:3 unchanged
+- [x] Checked on at least two regions, with the cursor moved to several places, and after zooming in from the map of Ivalice and after moving between regions
+- [x] Checked on both the Deck's build (4c3e019) and HEAD: ticket 62 changed how sprites follow the map of Ivalice, which is drawn faded behind the region map
+- [x] Before-and-after pictures for the user (`scripts/review_page.py`, `#t69`)
 
 Where (Game Mode, 1280x800). The user's melonDS was started at 19:01, so these are build HEAD 4c3e019 (sha1 21ae4ec1), without ticket 61's and 62's fixes; build badcfd8 was copied to the Deck at 19:18 but not loaded yet.
 
@@ -34,3 +34,25 @@ Ticket 63's captures (test emulator, Deck and 16:9, every frame against `PLAIN=1
 - **Camoa and Targ Wood (middle of the map): no offset at 3ddd0b7 once the zoom has ended**; the figure, arrows and X marks stand where the game puts them (Deck and 16:9). 4:3 had the map and region 2 pixels low (also fixed by 63).
 - So the user's regions, if not at the map's left edge, need another cause. Their build 4c3e019 predates ticket 62, which changed how sprites follow the map of Ivalice (`on_ground`); 63 does not change whether the map behind a region's map counts as the ground (it does not: judged by its own pixels), but it does now draw the map's edge art behind a region's map where the far west's edge comes into the view (`tree_big` from where the object shows).
 - Test state made for 63: `build/t63/cap/ruins.dst` (standing on the Ruins' region map; game-derived, not in git). Made from `states/late/l_ivalice.dst` by moving to the Ruins and entering it (A).
+
+## Findings (2026-12-06)
+
+Two causes; the user's three screenshots show both.
+
+- **19:23:11 (the region west of the city, its picture's corner at 40,28): ticket 63's, already fixed.** On the Deck's build 4c3e019 (sha1 21ae4ec1, rebuilt here and checked) the map of Ivalice behind the region's map, at twice its size, was judged by its unscaled box and slid as a panel, the region's picture with it: 12 left and 20 down on the Deck, the figure, cursor and arrows not. Ticket 63 stopped that (a scaled object gets no panel rule); a7cf56f, on the Deck since, has it. Matches the unmodified game at HEAD.
+- **19:23:46 (the port region, picture's corner at 36,36): still wrong at HEAD, fixed here.** The region's picture hangs from a holder object with no pieces and no piece list (+0x24 null; it draws the picture itself, through `portrait_tile_draw` 0x020A42D0, a 256x256 texture quad). A holder without pieces is judged by its origin, and this one's origin is the picture's top-left corner. On this region it lies inside the region's emblem panel in the top-left corner (-27..40 x -24..44), which the mod slides 55 left and 18 up on the Deck: the picture followed the emblem, and the figure, the cursor, the balloons and the dock (sprites, placed by the game on the 4:3 picture) stayed. Hence the figure "between two places" and the map at the view's left.
+- Every region's picture is centred on 128,74 (USA, Europe; Japan 128,80 or 128,106), its holder's pivot (+0x6C) being half its size. Late save, the 13 stops of R from the map of Ivalice: the corner lies in the emblem on two regions, the port region (R5, 36,36) and the north-west region with the aerodrome town (R7, 32,14); Japan's are its R6 and R8 (another order). All others were right at HEAD.
+- **The cursor below the map is the game's own.** Pressing down (or past the last place in any direction) points the cursor at the neighbouring area, off the area's map, and the place box closes, in the unmodified game too. The 19:23:22 and 19:23:46 cursors are that, seen on top of the slides above.
+- **Fix** (`src/hook.c`, `middle_off`): a holder without pieces is still judged by its origin, but one with no piece list and a pivot of its own (not the screen's middle 128,96) is on a panel, or on the ground, only if its middle (origin + pivot) is too. A census of every depth-0 holder that followed a panel by its origin, over all of `solo_menus.sh`'s walks and these regions: only the region pictures have no piece list and their own pivot (the rest are the screen-sized holders at 0,0 with pivot 128,96, and four widgets with piece lists); one region picture follows a window with its middle inside it as before. Out of line and asked only once the origin is in a panel: the first version did the check for every holder, and the battle walk changed timing (see Checks). No new game address, patch site or video memory.
+
+## Checks (2026-12-06)
+
+- Test emulator, Deck, each picture against the unmodified game (`PLAIN=1`) with the 4:3 part at its place (55,18), pixels off by more than 30 in the map's rows: port region, cursor on two places and off the area: HEAD 11000 (the map at 0,0, i.e. slid 55,18), fix about 1100; north-west region: HEAD 14800, fix 57-66; west region 55. The port region's remaining ~1100 are the picture's texels sampled a column either side in alternating bands (its left edge lands on the same pixel in every row checked, the figure, cursor and dock at 55,18 exactly); not a placement.
+- Holder placement on all 13 regions of the late save, entered by zooming in from the map of Ivalice: moved 0 everywhere after (HEAD: -55 on R5 and R7). Moving between regions: out of the west region onto the map and into the city's region: right before and after. The user's own save (early game, 2026-12-06 17:02, in the city's region): right before and after; its exits to the west region are not open yet, so the user's regions were checked on the late save.
+- melonDS (`melon_state.py states/m_ivalice.ml1`, R five times, A): HEAD shows the slide, the fix does not.
+- 16:9: the same (port region at HEAD 64,12 off by the emblem's slide, fix at the 4:3 part's place).
+- Europe (R5, R7) and Japan (R6, R8): HEAD 9300-11100 off, fix 56-1090 (the same as USA's).
+- 4:3: `solo_menus.sh` RAW, HEAD's 4:3 build against the fix's: 107 of 108 identical, `privpick` 189 pixels in the top rows (animation phase). The port region in 4:3 is identical to the unmodified game to the pixel.
+- `solo_menus.sh` (Deck), HEAD against the fix: 87 of 108 identical. The 21 others differ in animation phase only: the battle walks (abil, action, bmenu, forecast, law, status, target, unitinfo...) come out the same way with HEAD plus one unused function that is never called (that build's battle pictures match the fix's on 10 of 13): the test emulator's battle timing follows where the code sits, not what the fix does; the menu ones (equip_list, jobs2, jobs_ov, setabil_clear, fitting, buy_rows0) are the cursor's and arrows' bounce in a 40x80 box.
+- `test_modpatch.py` passes. Final code built for USA (Deck, 16:9, 4:3), Europe and Japan.
+- Previews: http://localhost:8766/review/#t69 (the port region in melonDS, before and after, and beside the unmodified game; the cursor off the area beside the unmodified game; the north-west region; the west region on the user's build of that evening and now; 16:9).

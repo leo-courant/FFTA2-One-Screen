@@ -32,7 +32,59 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
-    (67, "Journal update: the book on the one screen instead of black",
+    (69, "Region map: the area's map back under the figure, the cursor and the balloons",
+     "Map of Ivalice: pick an area (A) and stand on its own map; move the cursor about. Two regions had it "
+     "(the port region of your 19:23:46 screenshot, and the region two areas further along with R from it)", [
+        ("Deck (melonDS), the port region from your screenshot. Before: the area's map sat 55 pixels left and 18 "
+         "up of where the game puts it (it went along with the region's emblem in the top-left corner), so the "
+         "figure stood beside its place; after: the figure on its place",
+         "preview/t69/port_melon_before.png", "preview/t69/port_melon_after.png"),
+        ("Same region, cursor moved one place along", "preview/t69/port_before.png", "preview/t69/port_after.png"),
+        ("The unmodified game (its lower screen, placed as the Deck shows the 4:3 part) beside the fix, same "
+         "moment", "preview/t69/port_game.png", "preview/t69/port_after.png", None, ("UNMODIFIED GAME", "AFTER")),
+        ("Cursor below the map: the game's own. Pressed down past the area's last place, the cursor points at "
+         "the neighbouring area and the place box closes, in the unmodified game too (your 19:23:22 and "
+         "19:23:46 screenshots show this, on top of the map's slide)",
+         "preview/t69/port_cursor_game.png", "preview/t69/port_cursor_after.png", None, ("UNMODIFIED GAME", "AFTER")),
+        ("Same moment, before and after", "preview/t69/port_cursor_before.png", "preview/t69/port_cursor_after.png"),
+        ("Deck, the other region it happened on (north-west, the airship town)", "preview/t69/north_before.png",
+         "preview/t69/north_after.png"),
+        ("Same region, cursor off the area to the right", "preview/t69/north_d_before.png",
+         "preview/t69/north_d_after.png"),
+        ("Deck, the region of your 19:23:11 screenshot (west of the city): already right since ticket 63, on the "
+         "Deck now; left, your build of that evening", "preview/t69/west_4c3e019.png", "preview/t69/west_after.png",
+         None, ("YOUR BUILD THEN", "NOW")),
+        ("Same region, cursor on another place", "preview/t69/west_c_4c3e019.png", "preview/t69/west_c_after.png",
+         None, ("YOUR BUILD THEN", "NOW")),
+        ("16:9 (1920x1080), the port region", "preview/t69/port_169_before.png", "preview/t69/port_169_after.png"),
+    ]),
+    (68, "Change Equipment: what each kind of equipment teaches (no change: every kind already shows its rows)",
+     "Unit menu, Change Equipment: highlight a helm, armour, shield or accessory, then A for the item list "
+     "and move through it (left/right changes category)", [
+        ("Deck, early save, Helms: the hat from your screenshot (the first hat in the game: Defense +2, "
+         "Resistance +5). Right, Item Info (R) on the same hat: the game's own panel lists no abilities. "
+         "The hat teaches nothing, so there is no row to show",
+         "preview/t68/ph_list.png", "preview/t68/ph_info.png", None, ("ITEM LIST", "ITEM INFO")),
+        ("Deck, late save, Helms: a hat that teaches nothing beside one that teaches two",
+         "preview/t68/hat_none.png", "preview/t68/hat_two.png", None, ("TEACHES NONE", "TEACHES TWO")),
+        ("Deck, the unit's pieces, the helm highlighted: the same two hats worn",
+         "preview/t68/step1_none.png", "preview/t68/step1_two.png", None, ("TEACHES NONE", "TEACHES TWO")),
+        ("Deck, Armor: two and three", "preview/t68/arm_two.png", "preview/t68/arm_three.png", None,
+         ("TEACHES TWO", "TEACHES THREE")),
+        ("Deck, Armor: none; the one that teaches three, worn, in the unit's pieces",
+         "preview/t68/arm_none.png", "preview/t68/step1_arm3.png", None, ("TEACHES NONE", "UNIT'S PIECES")),
+        ("Deck, Accessories: none and two", "preview/t68/acc_none.png", "preview/t68/acc_two.png", None,
+         ("TEACHES NONE", "TEACHES TWO")),
+        ("Deck, the accessory that teaches two, worn", "preview/t68/acc_two.png", "preview/t68/step1_acc.png",
+         None, ("ITEM LIST", "UNIT'S PIECES")),
+        ("Deck, early save, a shield (three)", "preview/t68/shield_list.png", "preview/t68/shield_step1.png",
+         None, ("ITEM LIST", "UNIT'S PIECES")),
+        ("16:9 (1920x1080), a helm that teaches two", "preview/t68/169_hat_two.png",
+         "preview/t68/169_step1_two.png", None, ("ITEM LIST", "UNIT'S PIECES")),
+        ("16:9, armour that teaches three", "preview/t68/169_hat_two.png", "preview/t68/169_arm_three.png",
+         None, ("HELM", "ARMOUR")),
+    ]),
+    (67,"Journal update: the book on the one screen instead of black",
      "End of a story quest (here story quest 3): after the closing talk the scene fades to black and the "
      "game writes the new journal entry on the top screen", [
         ("Deck (melonDS), the new entry being written: before, the screen stays black; after, the book, as the "

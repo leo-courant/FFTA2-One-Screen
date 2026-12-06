@@ -4,7 +4,7 @@
 
 **Blocked by:** None. A wish from the user while playing (2026-12-06).
 
-**Status:** done, approved by the user (2026-12-06). Was: built (2026-12-06), waiting for the user's look (review round 1: the ability boxes spaced apart). Preview http://localhost:8766/review/#t66
+**Status:** done, approved by the user (2026-12-06); on the Deck (HEAD b529b94, sha1 5e77122e). Was: built (2026-12-06), waiting for the user's look (review round 1: the ability boxes spaced apart). Preview http://localhost:8766/review/#t66
 
 - [x] Buy list: the highlighted item's abilities readable without Item Info, updated as the cursor moves (an item with no abilities, one, and the most seen), Deck and 16:9; 4:3 unchanged
 - [x] The stats shown there now, Item Info and its jobs page (ticket 53), and the Fitting Room (ticket 54) unchanged
