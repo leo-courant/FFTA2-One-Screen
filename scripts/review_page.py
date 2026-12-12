@@ -32,6 +32,28 @@ UJ = ("USA", "JAPAN")       # ticket 58: two versions side by side
 W, BAND, GAP = 1280, 64, 16
 
 PAIRS = [
+    (72, "Region map of the underground region: the corners and the place box back at the screen's edges",
+     "Map of Ivalice: pick the underground region (the far-west cave area) and enter it with A, or come in by "
+     "the road from the neighbouring mountain region", [
+        ("Deck, your save of 2026-12-10, just in from the neighbouring mountain region. Before: the emblem, the region's name, "
+         "the menu button and the place box stayed where the 4:3 game has them, so the date ran under the "
+         "menu button; after: they go to the screen's edges as on every other region, and the date sits "
+         "beside the name. The area's map, the figure and the markers do not move",
+         "preview/t72/deck_user_before.png", "preview/t72/deck_user_after.png"),
+        ("The game's own 4:3 picture (widescreen off, placed as the Deck shows the 4:3 part) beside the fix, "
+         "same moment: the area's map, the figure, the X and the arrow sit the same way",
+         "preview/t72/game_user.png", "preview/t72/deck_user_after.png", None, ("GAME 4:3", "AFTER")),
+        ("Deck, the same, the cursor pressed up off the area (the place box closes, as in the game)",
+         "preview/t72/deck_user_nobox_before.png", "preview/t72/deck_user_nobox_after.png"),
+        ("melonDS, the late test save (largest CP and Gil, an auction on): the date takes its second line under "
+         "Gil, with the auction's days under it (ticket 70's layout for long names)",
+         "preview/t72/melon_late_before.png", "preview/t72/melon_late_after.png"),
+        ("16:9 (1920x1080), your save", "preview/t72/w_user_before.png", "preview/t72/w_user_after.png"),
+        ("Deck, the neighbouring mountain region (your save): unchanged", "preview/t72/deck_aldanna_before.png",
+         "preview/t72/deck_aldanna_after.png"),
+        ("Deck, the map of Ivalice with the underground region picked: unchanged", "preview/t72/deck_ivalice_before.png",
+         "preview/t72/deck_ivalice_after.png"),
+    ]),
     (71, "Shop: the window asking how many to buy or sell, back over the list",
      "Any shop: Buy (or Sell), pick an item with A; the window that asks how many opens over the list", [
         ("Deck, buying three Rods. Before: the window slid 82 pixels right, its total cut by the view's edge; "
@@ -51,7 +73,7 @@ PAIRS = [
     ]),
     (70, "Region map: the clan line's date no longer written over a long region name",
      "Map of Ivalice: pick the ruins area in the far west (A) and stand on its region map; the top line of "
-     "date, CP and Gil is there whenever the Main Menu button shows", [
+     "date, CP and Gil is there whenever the menu button shows", [
         ("Deck, the far-west ruins area (the longest name seen; the late save's largest CP and Gil). Before: the "
          "date ran over the end of the name; after: the name is measured, and as the date would reach it, the date "
          "takes a second line, right-aligned under Gil, with the auction's days under it (the fallback ticket 57 "
@@ -169,7 +191,7 @@ PAIRS = [
         ("The unmodified game (its lower screen, enlarged as the Deck shows the 4:3 part) beside the fix, same "
          "moments", "preview/t63/camoa_in_game.png", "preview/t63/camoa_in_after.png", None,
          ("UNMODIFIED GAME", "AFTER")),
-        ("Deck, backing out of Targ Wood to the map. Before: the area's map jumped about and a garbled patch "
+        ("Deck, backing out of the forest region to the map. Before: the area's map jumped about and a garbled patch "
          "showed at the bottom (the edge art written over the area's picture)", "preview/t63/targ_out_before.png",
          "preview/t63/targ_out_after.png"),
         ("Deck, into an area at the map's far left (the Ruins, below the globe), ending on its region "

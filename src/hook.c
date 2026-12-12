@@ -1206,7 +1206,7 @@ static SMALL int tex_free(u32 lo, u32 hi)
 /* ---- the clan line on the world map (ticket 57, ADR 0023) ---------------------
  * On the world map the info screen holds the clan summary: the date, the days
  * left of the auction, CP, Gil, the four clan talents.  While the player roams
- * the map (the Main Menu button is up) the mod shows them on the gameplay screen:
+ * the map (the menu button is up) the mod shows them on the gameplay screen:
  * date, CP and Gil in a line along the top, right-aligned against the button,
  * the auction's days under the date, the talents (icon and level) in the corner
  * right of the description box.  Widescreen only.
@@ -1239,7 +1239,7 @@ static SMALL int tex_free(u32 lo, u32 hi)
 #define CLAN_BAND0  3                       /* CP is at the top there */
 #define CLAN_TAL_X  50                      /* the talents' corner: a level sticks out 8 right of its icon */
 #define CLAN_TAL_DX 24
-#define CLAN_BTN_X1 256                     /* its Main Menu button is 175..258 x 0..20 */
+#define CLAN_BTN_X1 256                     /* its menu button is 175..258 x 0..20 */
 #else
 #define CLAN_BTN_X1 262
 #define CLAN_SHEET  0x31A65A61
@@ -1273,7 +1273,7 @@ static const struct clan_cut { u8 sx, sy, w, h, ax, ay; } CLAN_CUT[8] = {
 static u8 clan_lo[4], clan_hi[4], clan_acc_lo[4], clan_acc_hi[4];
 static u8 clan_ready, clan_band_no;
 static u32 clan_sum[24];                    /* what each band's pieces held when last written */
-static u32 clan_btn;                        /* the frame the Main Menu button was last drawn in */
+static u32 clan_btn;                        /* the frame the menu button was last drawn in */
 /* the right end of the region's name (top left), in the view's pixels, and the frame
    it was last measured in (label_y, ticket 70) */
 static short clan_name_r;
@@ -1422,7 +1422,7 @@ static SMALL void clan_draw(void)
     GX(G_PLTT_BASE) = OV_PAL >> 4;
     GX(G_POLY_ATTR) = 0x001F00C0;
     GX(G_COLOR) = 0x7FFF;
-    /* the top line, from the right: Gil against the Main Menu button, CP, the date */
+    /* the top line, from the right: Gil against the menu button, CP, the date */
     int right = screen_w - 80, y = 5;
     int gil = right - CLAN_CUT[3].w;
     int cp = gil + 4 * clan_lo[3] - 8 - CLAN_CUT[2].w;
@@ -3407,7 +3407,7 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
         report_panel = !bare && e->box[0] <= 0 && e->box[2] > 0 && e->box[2] <= 253 &&
                        e->box[2] - e->box[0] >= 250 && e->box[2] - e->box[0] <= 254 &&
                        e->box[1] >= 96 && e->box[1] <= 104 && e->box[3] >= 186 && e->box[3] <= 192;
-    /* the world map's Main Menu button (180..271 x -2..18): up while the player roams
+    /* the world map's menu button (180..271 x -2..18): up while the player roams
        the map, gone in every menu opened from it (ticket 57) */
     /* (72 wide or more: the B button the menus show in the same corner is half that) */
     if (!depth && !bare && e->box[1] <= 0 && e->box[3] <= 20 && e->box[0] >= 160 && e->box[2] >= CLAN_BTN_X1 &&
@@ -3561,9 +3561,12 @@ SMALL int layout_obj_begin(void *obj, int x, const int *parent, int y)
        on it, drawn after it in the same frame.  Judged one by one, the tabs slid left,
        the ornament, Delete / Done and the title right, the name field down (ticket 48).
        Not by last frame's rectangles: with the "Proceed?" window up, the game draws the
-       screen and the window on alternate frames */
+       screen and the window on alternate frames.  Within the 4:3 picture across and not
+       zoomed: behind the underground region's region map the map of Ivalice, at twice its size,
+       is 17..485 x -168..180 by its own pixels, and was taken for this panel, so that
+       region's emblem, menu button and place box stayed at their 4:3 places (ticket 72) */
     if (!depth) {
-        if (e->box[1] < -16 && e->box[0] > 2 && e->box[3] > 160 && e->box[3] < 190)
+        if (e->box[1] < -16 && e->box[0] > 2 && e->box[2] < 256 && e->box[3] > 160 && e->box[3] < 190 && !scaled)
             name_frame = frame_no;
         if (name_frame == frame_no)
             shift = dy = 0;
